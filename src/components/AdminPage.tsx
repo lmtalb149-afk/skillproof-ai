@@ -281,6 +281,7 @@ export function AdminPage({
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('INVALID_USERNAME_FORMAT')) setAuthError(t.errInvalidUsername);
       else if (msg.includes('USERNAME_TAKEN')) setAuthError(t.errUsernameTaken);
+      else if (msg.includes('auth/unauthorized-domain')) setAuthError(t.errUnauthorizedDomain);
       else setAuthError(msg);
     } finally {
       setAuthSubmitting(false);
@@ -300,8 +301,13 @@ export function AdminPage({
       } else {
         window.history.replaceState({}, '', '/admin');
       }
-    } catch {
-      setAuthError(t.errUserNotFound);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('auth/unauthorized-domain')) {
+        setAuthError(t.errUnauthorizedDomain);
+      } else {
+        setAuthError(t.errUserNotFound);
+      }
     } finally {
       setAuthSubmitting(false);
     }

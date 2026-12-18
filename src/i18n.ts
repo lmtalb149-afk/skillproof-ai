@@ -343,6 +343,7 @@ export const translations = {
     errPhoneRequired: 'يرجى إدخال رقم جوال يمني صحيح.',
     errInvalidYemeniPhone: 'يجب إدخال رقم جوال يمني صحيح (9 أرقام تبدأ بـ 77 أو 73 أو 71 أو 70).',
     errOnlyJpgPng: 'يُسمح فقط برفع صور بصيغة JPG أو PNG لسند الحوالة.',
+    errUnauthorizedDomain: 'هذا النطاق غير مصرّح له في Firebase Authentication. يرجى إضافة النطاق (مثل skillproof-ai-peach.vercel.app) ضمن Authorized Domains في إعدادات Firebase.',
     bannedTitle: 'تم حظر هذا الحساب مؤقتاً',
     bannedDesc: 'نعتذر، تم إيقاف وصول حسابك من قِبل إدارة المنصة. للمراجعة يرجى التواصل مع الإدارة.',
 
@@ -889,6 +890,7 @@ export const translations = {
     errPhoneRequired: 'Please enter a valid Yemeni mobile number.',
     errInvalidYemeniPhone: 'Please enter a valid Yemeni mobile number (9 digits starting with 77, 73, 71, or 70).',
     errOnlyJpgPng: 'Only JPG and PNG receipt images are allowed.',
+    errUnauthorizedDomain: 'This domain is not authorized in Firebase Authentication. Please add it (e.g. skillproof-ai-peach.vercel.app) under Authorized Domains in Firebase Console.',
     bannedTitle: 'Account Temporarily Suspended',
     bannedDesc: 'Your account access has been suspended by platform administration.',
 

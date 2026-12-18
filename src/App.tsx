@@ -328,7 +328,14 @@ export default function App() {
       await signInWithGoogle();
     } catch (err) {
       pendingSignupRef.current = null;
-      setAuthError(err instanceof Error ? err.message : 'Sign-in cancelled or failed.');
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      setAuthError(
+        rawMsg.includes('auth/unauthorized-domain')
+          ? t.errUnauthorizedDomain
+          : err instanceof Error
+            ? err.message
+            : 'Sign-in cancelled or failed.',
+      );
     } finally {
       setIsSigningIn(false);
     }

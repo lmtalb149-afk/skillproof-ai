@@ -97,6 +97,7 @@ export function AuthPage({
         : 'This email is already registered. Please sign in.';
     }
     if (msg.includes('auth/weak-password')) return t.errPasswordShort;
+    if (msg.includes('auth/unauthorized-domain')) return t.errUnauthorizedDomain;
     return msg;
   };
 
