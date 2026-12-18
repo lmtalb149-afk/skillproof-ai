@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --color-navy: #0F172A;
+    --color-teal: #14B8A6;
+    --color-sky: #38BDF8;
+    --color-emerald: #10B981;
+    --color-surface: #F8FAFC;
+    --color-dark-bg: #0B1120;
+    --color-dark-card: #1E293B;
+  }
+
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  html.dark body {
+    background-color: #0B1120;
+    color: #F8FAFC;
+  }
+
+  html[lang="ar"] body {
+    font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+  }
+
+  html[lang="en"] body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Print-ready CV Sheet Styles */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0F172A !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #printable-cv-sheet,
+  #printable-cv-sheet * {
+    visibility: visible !important;
+  }
+
+  #printable-cv-sheet {
+    position: absolute !important;
+    inset-block-start: 0 !important;
+    inset-inline-start: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 20px !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    color: #0F172A !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

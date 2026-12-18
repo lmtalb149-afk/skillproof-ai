@@ -1,0 +1,272 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account and skill profile stored per authenticated UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "enum": ["job_seeker", "employer"] },
+        "status": { "type": "string", "enum": ["active", "banned"] },
+        "headline": { "type": "string", "maxLength": 160 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "skills": { "type": "array" },
+        "verifiedSkills": { "type": "array" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "username", "email", "phone", "role", "status", "skills", "verifiedSkills", "createdAt", "updatedAt"]
+    },
+    "UsernameLookup": {
+      "title": "UsernameLookup",
+      "description": "Username to auth email lookup record for username-based sign-in.",
+      "type": "object",
+      "properties": {
+        "username": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "authEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isAdmin": { "type": "boolean" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["username", "authEmail", "uid", "isAdmin"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Site administrator account document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "authEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "authEmail", "createdAt", "updatedAt"]
+    },
+    "AdminLock": {
+      "title": "AdminLock",
+      "description": "One-time bootstrap lock recording that the primary site admin exists.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "initialized": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "initialized", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Platform fee percentage and Yemeni e-wallet numbers managed by Admin.",
+      "type": "object",
+      "properties": {
+        "platformFeePercent": { "type": "number" },
+        "jaibNumber": { "type": "string", "maxLength": 80 },
+        "floosakNumber": { "type": "string", "maxLength": 80 },
+        "oneCashNumber": { "type": "string", "maxLength": 80 },
+        "kuraimiNumber": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platformFeePercent", "jaibNumber", "floosakNumber", "oneCashNumber", "kuraimiNumber", "updatedAt"]
+    },
+    "TalentProfile": {
+      "title": "TalentProfile",
+      "description": "PII-free public talent directory entry for Job Seekers.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "username": { "type": "string", "maxLength": 60 },
+        "role": { "type": "string", "enum": ["job_seeker"] },
+        "headline": { "type": "string", "maxLength": 160 },
+        "skills": { "type": "array" },
+        "verifiedSkills": { "type": "array" },
+        "isDemo": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "role", "skills", "verifiedSkills", "updatedAt"]
+    },
+    "PublicCertificate": {
+      "title": "PublicCertificate",
+      "description": "PII-free shareable public skill certificate keyed by username at /u/:username.",
+      "type": "object",
+      "properties": {
+        "username": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "headline": { "type": "string", "maxLength": 160 },
+        "skills": { "type": "array" },
+        "verifiedSkills": { "type": "array" },
+        "skillScores": { "type": "object" },
+        "isDemo": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["username", "uid", "name", "skills", "verifiedSkills", "skillScores", "updatedAt"]
+    },
+    "JobPosting": {
+      "title": "JobPosting",
+      "description": "Job listing posted by an employer with AI-extracted required skills.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "workMode": { "type": "string", "enum": ["remote", "hybrid", "onsite"] },
+        "requiredSkills": { "type": "array" },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "employerId", "employerName", "companyName", "title", "description", "location", "workMode", "requiredSkills", "status", "createdAt", "updatedAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Application linking a Job Seeker to a JobPosting with verified skills and AI match breakdown.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "verifiedSkills": { "type": "array" },
+        "allSkills": { "type": "array" },
+        "matchScore": { "type": "number" },
+        "matchExplanation": { "type": "string", "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["pending", "shortlisted", "interviewing", "accepted", "rejected"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "jobId", "jobTitle", "employerId", "applicantId", "applicantName", "verifiedSkills", "allSkills", "matchScore", "matchExplanation", "status", "createdAt", "updatedAt"]
+    },
+    "AssessmentResult": {
+      "title": "AssessmentResult",
+      "description": "Skill micro-assessment quiz result generated and graded for a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "skill": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "score": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "passed": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "skill", "score", "correctCount", "totalQuestions", "passed", "createdAt"]
+    },
+    "PortfolioItem": {
+      "title": "PortfolioItem",
+      "description": "Public showcase project published by a job seeker with owner phone.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "ownerPhone": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2500 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "skills": { "type": "array" },
+        "verifiedSkills": { "type": "array" },
+        "previewUrl": { "type": "string", "maxLength": 500 },
+        "projectUrl": { "type": "string", "maxLength": 500 },
+        "isPublic": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "ownerName", "ownerPhone", "title", "description", "category", "skills", "verifiedSkills", "isPublic", "createdAt", "updatedAt"]
+    },
+    "WorkRequest": {
+      "title": "WorkRequest",
+      "description": "Employer request for portfolio work with YER pricing, wallet fee payment, and admin confirmation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "portfolioId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "portfolioTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "seekerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seekerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "seekerPhone": { "type": "string", "maxLength": 40 },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "employerPhone": { "type": "string", "minLength": 9, "maxLength": 40 },
+        "requestType": { "type": "string", "enum": ["commission_work", "hire_seeker"] },
+        "offeredPrice": { "type": "number" },
+        "message": { "type": "string", "maxLength": 1500 },
+        "platformFeePercent": { "type": "number" },
+        "platformFeeAmount": { "type": "number" },
+        "selectedWallet": { "type": "string", "maxLength": 40 },
+        "receiptUrl": { "type": "string", "maxLength": 500 },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "awaiting_payment_confirmation", "completed", "declined", "payment_rejected"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "portfolioId", "portfolioTitle", "seekerId", "seekerName", "seekerPhone", "employerId", "employerName", "companyName", "employerPhone", "requestType", "offeredPrice", "message", "status", "createdAt", "updatedAt"]
+    },
+    "EmployerRating": {
+      "title": "EmployerRating",
+      "description": "Star rating and review submitted by a Job Seeker for an Employer after a completed request.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "seekerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seekerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 600 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "requestId", "employerId", "companyName", "seekerId", "seekerName", "rating", "comment", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Visitor inquiry or support message submitted via the quick contact form.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "contact": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "contact", "message", "isRead", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profiles." },
+    "/usernames/{usernameKey}": { "schema": { "$ref": "#/entities/UsernameLookup" }, "description": "Username lookup for login." },
+    "/admins/{adminId}": { "schema": { "$ref": "#/entities/AdminAccount" }, "description": "Site admin accounts." },
+    "/settings/admin_lock": { "schema": { "$ref": "#/entities/AdminLock" }, "description": "One-time admin setup lock." },
+    "/settings/platform": { "schema": { "$ref": "#/entities/PlatformSettings" }, "description": "Platform fee % and wallet numbers." },
+    "/talent_profiles/{userId}": { "schema": { "$ref": "#/entities/TalentProfile" }, "description": "PII-free talent directory." },
+    "/public_certificates/{usernameKey}": { "schema": { "$ref": "#/entities/PublicCertificate" }, "description": "Publicly shareable verified skill certificates." },
+    "/jobs/{jobId}": { "schema": { "$ref": "#/entities/JobPosting" }, "description": "Job postings." },
+    "/applications/{applicationId}": { "schema": { "$ref": "#/entities/JobApplication" }, "description": "Job applications." },
+    "/assessments/{assessmentId}": { "schema": { "$ref": "#/entities/AssessmentResult" }, "description": "Assessment results." },
+    "/portfolios/{portfolioId}": { "schema": { "$ref": "#/entities/PortfolioItem" }, "description": "Public portfolios." },
+    "/workRequests/{requestId}": { "schema": { "$ref": "#/entities/WorkRequest" }, "description": "Employer work requests & wallet payments." },
+    "/employerRatings/{ratingId}": { "schema": { "$ref": "#/entities/EmployerRating" }, "description": "Job seeker ratings of employers after request completion." },
+    "/messages/{messageId}": { "schema": { "$ref": "#/entities/ContactMessage" }, "description": "Quick contact form visitor messages readable and managed only by Admin." }
+  }
+}

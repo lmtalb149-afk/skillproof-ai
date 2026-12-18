@@ -1,0 +1,8 @@
+{
+  "name": "SkillProof AI | إثبات",
+  "description": "منصة التوظيف الذكية بالمهارات | Skill-Based AI Job Matching Platform powered by verified micro-assessments and AI interview coaching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
