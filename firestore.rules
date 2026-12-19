@@ -360,19 +360,39 @@ service cloud.firestore {
           (isAdmin() && incoming().isDemo == true)
         );
       allow update: if isValidId(userId)
-        && isValidUser(incoming(), userId)
-        && incoming().uid == existing().uid
-        && incoming().email == existing().email
-        && incoming().role == existing().role
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
         && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action 1: Owner updates skills / verifiedSkills only (resilient to legacy fields on older docs)
+          (
+            isOwner(userId)
+            && (!('status' in existing()) || existing().status == 'active')
+            && incoming().diff(existing()).affectedKeys().hasOnly(['skills', 'verifiedSkills', 'updatedAt'])
+            && (!('skills' in incoming()) || isBoundedStringList(incoming().skills, 30))
+            && (!('verifiedSkills' in incoming()) || isBoundedStringList(incoming().verifiedSkills, 30))
+            && incoming().updatedAt == request.time
+          ) ||
+          // Action 2: Admin updates user status only
+          (
+            isAdmin()
+            && isValidUser(incoming(), userId)
+            && incoming().uid == existing().uid
+            && incoming().email == existing().email
+            && incoming().role == existing().role
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          // Action 3: Owner full profile edit (validated against User schema)
           (
             isAuthenticatedAccount()
             && isOwner(userId)
+            && isValidUser(incoming(), userId)
             && existing().status == 'active'
             && incoming().status == existing().status
+            && incoming().uid == existing().uid
+            && incoming().email == existing().email
+            && incoming().role == existing().role
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
             && (!('phone' in incoming().diff(existing()).affectedKeys()) || incoming().phone.size() == 0 || isValidYemeniPhone(incoming().phone))
             && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'headline', 'companyName', 'skills', 'verifiedSkills', 'updatedAt'])
           )

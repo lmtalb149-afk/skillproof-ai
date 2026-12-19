@@ -10,16 +10,22 @@ function isTransientStatus(status: number): boolean {
   return status === 502 || status === 503 || status === 504;
 }
 
+const REQUEST_TIMEOUT_MS = 55000;
+
 async function postJson<T>(url: string, body: unknown, lang: Language = 'ar'): Promise<T> {
   const maxAttempts = 2;
   let lastError: Error | null = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
     try {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
+        signal: controller.signal,
       });
 
       const rawText = await res.text();
@@ -76,6 +82,24 @@ async function postJson<T>(url: string, body: unknown, lang: Language = 'ar'): P
 
       return data as T;
     } catch (err) {
+      const isAbortErr =
+        err instanceof DOMException && err.name === 'AbortError'
+          ? true
+          : err instanceof Error && err.name === 'AbortError';
+
+      if (isAbortErr) {
+        lastError = new Error(
+          lang === 'ar'
+            ? 'انتهت مهلة الاتصال بالخادم (استغرق الرد وقتاً أطول من المعتاد). يرجى الضغط على "إعادة المحاولة".'
+            : 'Request timed out waiting for the AI server. Please click Retry.',
+        );
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 700));
+          continue;
+        }
+        break;
+      }
+
       const message =
         err instanceof Error
           ? err.message
@@ -104,6 +128,8 @@ async function postJson<T>(url: string, body: unknown, lang: Language = 'ar'): P
           : message,
       );
       break;
+    } finally {
+      window.clearTimeout(timeoutId);
     }
   }
 
