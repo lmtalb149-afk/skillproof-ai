@@ -251,6 +251,20 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "name", "contact", "message", "isRead", "createdAt"]
+    },
+    "PaymentReceipt": {
+      "title": "PaymentReceipt",
+      "description": "Compressed JPG/PNG transfer receipt uploaded by a job seeker for admin payment verification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png"] },
+        "dataUrl": { "type": "string", "minLength": 30, "maxLength": 450000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "requestId", "ownerId", "mimeType", "dataUrl", "createdAt"]
     }
   },
   "firestore": {
@@ -267,6 +281,7 @@
     "/portfolios/{portfolioId}": { "schema": { "$ref": "#/entities/PortfolioItem" }, "description": "Public portfolios." },
     "/workRequests/{requestId}": { "schema": { "$ref": "#/entities/WorkRequest" }, "description": "Employer work requests & wallet payments." },
     "/employerRatings/{ratingId}": { "schema": { "$ref": "#/entities/EmployerRating" }, "description": "Job seeker ratings of employers after request completion." },
-    "/messages/{messageId}": { "schema": { "$ref": "#/entities/ContactMessage" }, "description": "Quick contact form visitor messages readable and managed only by Admin." }
+    "/messages/{messageId}": { "schema": { "$ref": "#/entities/ContactMessage" }, "description": "Quick contact form visitor messages readable and managed only by Admin." },
+    "/receipts/{receiptId}": { "schema": { "$ref": "#/entities/PaymentReceipt" }, "description": "Private compressed payment receipt images readable only by the uploader and Admin." }
   }
 }

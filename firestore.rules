@@ -260,6 +260,18 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidPaymentReceipt(data, receiptId) {
+      return data.keys().hasAll(['id', 'requestId', 'ownerId', 'mimeType', 'dataUrl', 'createdAt'])
+        && data.keys().hasOnly(['id', 'requestId', 'ownerId', 'mimeType', 'dataUrl', 'createdAt'])
+        && data.id is string && data.id == receiptId && isValidId(data.id)
+        && data.requestId is string && isValidId(data.requestId)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.mimeType in ['image/jpeg', 'image/png']
+        && data.dataUrl is string && data.dataUrl.size() >= 30 && data.dataUrl.size() <= 450000
+        && data.dataUrl.matches('^data:image/(jpeg|png);base64,[A-Za-z0-9+/=]+$')
+        && data.createdAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Username Lookup (single exact doc get only, Admin can list/clean demo records)
@@ -579,6 +591,21 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
       allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Compressed Payment Receipts (stored privately for Vercel/serverless compatibility)
+    match /receipts/{receiptId} {
+      allow get: if isValidId(receiptId) && isSignedIn() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if isValidId(receiptId)
+        && isAuthenticatedAccount()
+        && isValidPaymentReceipt(incoming(), receiptId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/workRequests/$(incoming().requestId))
+        && get(/databases/$(database)/documents/workRequests/$(incoming().requestId)).data.seekerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(receiptId) && isAdmin();
     }
   }
 }

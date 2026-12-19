@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Briefcase, Layers, Search, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, Briefcase, Layers, RotateCcw, Search, ShieldCheck } from 'lucide-react';
 import { getTranslations } from '../i18n';
 import { fetchPublicPortfolios } from '../services/firestoreService';
 import { Language, PortfolioItem, UserProfile, UserRole } from '../types';
@@ -28,30 +28,36 @@ export function PortfolioShowcaseSection({
   const t = getTranslations(lang);
   const [items, setItems] = useState<PortfolioItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState<PortfolioItem | null>(null);
   const [openRequestDirect, setOpenRequestDirect] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const DirArrow = lang === 'ar' ? ArrowLeft : ArrowRight;
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      setLoading(true);
-      try {
-        const list = await fetchPublicPortfolios();
-        if (active) setItems(list);
-      } catch {
-        if (active) setItems([]);
-      } finally {
-        if (active) setLoading(false);
-      }
+  const loadPortfolios = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const list = await fetchPublicPortfolios();
+      setItems(list);
+    } catch (err) {
+      setItems([]);
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+            ? 'تعذر تحميل الأعمال من قاعدة البيانات. يرجى إعادة المحاولة.'
+            : 'Could not load portfolios from the database. Please retry.',
+      );
+    } finally {
+      setLoading(false);
     }
-    load();
-    return () => {
-      active = false;
-    };
-  }, []);
+  }, [lang]);
+
+  useEffect(() => {
+    loadPortfolios();
+  }, [loadPortfolios]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -119,6 +125,20 @@ export function PortfolioShowcaseSection({
               </div>
             </div>
           ))}
+        </div>
+      ) : loadError ? (
+        <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800 p-8 text-center space-y-4">
+          <p className="text-sm font-medium text-rose-700 dark:text-rose-300 leading-relaxed max-w-xl mx-auto">
+            {loadError}
+          </p>
+          <button
+            type="button"
+            onClick={loadPortfolios}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#14B8A6] hover:bg-teal-600 text-white text-xs font-bold cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</span>
+          </button>
         </div>
       ) : filteredItems.length === 0 ? (
         <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-3">

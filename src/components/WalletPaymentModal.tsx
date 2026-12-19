@@ -116,7 +116,7 @@ export function WalletPaymentModal({
     setSubmitting(true);
     setError(null);
     try {
-      const receiptUrl = await uploadReceiptImage(receiptFile);
+      const receiptUrl = await uploadReceiptImage(receiptFile, request.id);
       await submitWorkRequestPayment({
         requestId: request.id,
         platformFeePercent: feePercent,

@@ -46,6 +46,7 @@ import {
   fetchAllUsersAdmin,
   fetchAllWorkRequestsAdmin,
   fetchPlatformSettings,
+  fetchReceiptDataUrl,
   generateDemoDataAdmin,
   getAdminAccount,
   markMessageReadAdmin,
@@ -120,6 +121,9 @@ export function AdminPage({
 
   // Review modal/state
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+  const [resolvedReceiptSrc, setResolvedReceiptSrc] = useState<string | null>(null);
+  const [loadingReceipt, setLoadingReceipt] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
   const [rejectionReasons, setRejectionReasons] = useState<Record<string, string>>({});
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
@@ -217,6 +221,40 @@ export function AdminPage({
       loadAllAdminData();
     }
   }, [adminAccount]);
+
+  useEffect(() => {
+    if (!receiptPreviewUrl) {
+      setResolvedReceiptSrc(null);
+      setReceiptError(null);
+      setLoadingReceipt(false);
+      return;
+    }
+    let active = true;
+    setLoadingReceipt(true);
+    setReceiptError(null);
+    setResolvedReceiptSrc(null);
+    fetchReceiptDataUrl(receiptPreviewUrl)
+      .then((src) => {
+        if (active) setResolvedReceiptSrc(src);
+      })
+      .catch((err) => {
+        if (active) {
+          setReceiptError(
+            err instanceof Error
+              ? err.message
+              : lang === 'ar'
+                ? 'تعذر تحميل صورة السند.'
+                : 'Failed to load receipt image.',
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingReceipt(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [receiptPreviewUrl, lang]);
 
   const stats = useMemo(() => {
     const seekers = users.filter((u) => u.role === 'job_seeker').length;
@@ -1683,12 +1721,25 @@ export function AdminPage({
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-4">
-              <img
-                src={receiptPreviewUrl}
-                alt="Payment receipt"
-                className="w-full max-h-[75vh] object-contain rounded-xl"
-              />
+            <div className="p-4 flex items-center justify-center min-h-[200px]">
+              {loadingReceipt ? (
+                <div className="py-12 flex flex-col items-center gap-3 text-slate-500 dark:text-slate-300">
+                  <Loader2 className="w-7 h-7 animate-spin text-[#14B8A6]" />
+                  <span className="text-xs font-medium">
+                    {lang === 'ar' ? 'جاري تحميل صورة السند...' : 'Loading receipt image...'}
+                  </span>
+                </div>
+              ) : receiptError ? (
+                <p className="text-sm text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl p-4 text-center">
+                  {receiptError}
+                </p>
+              ) : resolvedReceiptSrc ? (
+                <img
+                  src={resolvedReceiptSrc}
+                  alt="Payment receipt"
+                  className="w-full max-h-[75vh] object-contain rounded-xl"
+                />
+              ) : null}
             </div>
           </div>
         </div>

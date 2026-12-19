@@ -558,7 +558,12 @@ export async function fetchPublicCertificate(
     if (!snap.exists()) return null;
     const certificate = snap.data() as PublicCertificate;
     const pfSnap = await getDocs(
-      query(collection(db, 'portfolios'), where('ownerId', '==', certificate.uid), limit(50)),
+      query(
+        collection(db, 'portfolios'),
+        where('ownerId', '==', certificate.uid),
+        where('isPublic', '==', true),
+        limit(50),
+      ),
     );
     const portfolios = pfSnap.docs
       .map((d) => d.data() as PortfolioItem)
@@ -844,19 +849,105 @@ export async function reviewWorkRequestPaymentAdmin(params: {
   }
 }
 
-// --- Receipt Image Upload ---
-export async function uploadReceiptImage(file: File): Promise<string> {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
+// --- Receipt Image Upload (Compressed Firestore storage for Vercel/serverless reliability) ---
+export const FIRESTORE_RECEIPT_PREFIX = 'firestore-receipt://';
+
+async function compressReceiptToJpegDataUrl(file: File): Promise<string> {
+  const isJpgOrPng =
+    file.type === 'image/png' ||
+    file.type === 'image/jpeg' ||
+    /\.(png|jpe?g)$/i.test(file.name);
+  if (!isJpgOrPng) {
+    throw new Error('يُسمح فقط برفع صور بصيغة JPG أو PNG لسند الحوالة.');
+  }
+
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.onerror = () => reject(new Error('تعذر قراءة ملف الصورة.'));
     reader.readAsDataURL(file);
   });
 
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('تعذر معالجة صورة سند الحوالة.'));
+    el.src = rawDataUrl;
+  });
+
+  const maxDim = 1000;
+  let width = img.naturalWidth || img.width;
+  let height = img.naturalHeight || img.height;
+  if (width > maxDim || height > maxDim) {
+    const scale = maxDim / Math.max(width, height);
+    width = Math.max(1, Math.round(width * scale));
+    height = Math.max(1, Math.round(height * scale));
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('تعذر ضغط صورة السند في المتصفح.');
+  }
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(img, 0, 0, width, height);
+
+  const qualities = [0.75, 0.6, 0.45, 0.35];
+  for (const q of qualities) {
+    const out = canvas.toDataURL('image/jpeg', q);
+    if (out.length <= 440000) {
+      return out;
+    }
+  }
+
+  // Final resize pass if image is still very dense
+  const smallCanvas = document.createElement('canvas');
+  smallCanvas.width = Math.max(1, Math.round(width * 0.65));
+  smallCanvas.height = Math.max(1, Math.round(height * 0.65));
+  const smallCtx = smallCanvas.getContext('2d');
+  if (!smallCtx) {
+    throw new Error('حجم صورة السند كبير جداً. يرجى اختيار صورة أوضح وأصغر حجماً.');
+  }
+  smallCtx.fillStyle = '#FFFFFF';
+  smallCtx.fillRect(0, 0, smallCanvas.width, smallCanvas.height);
+  smallCtx.drawImage(img, 0, 0, smallCanvas.width, smallCanvas.height);
+  const compact = smallCanvas.toDataURL('image/jpeg', 0.55);
+  if (compact.length > 440000) {
+    throw new Error('حجم صورة السند كبير جداً بعد الضغط. يرجى اختيار لقطة شاشة أصغر.');
+  }
+  return compact;
+}
+
+export async function uploadReceiptImage(file: File, requestId?: string): Promise<string> {
+  const uid = auth.currentUser?.uid;
+  const compressedDataUrl = await compressReceiptToJpegDataUrl(file);
+
+  if (uid && requestId) {
+    const receiptId = makeSafeId('rcpt');
+    const path = `receipts/${receiptId}`;
+    try {
+      await setDoc(doc(db, 'receipts', receiptId), {
+        id: receiptId,
+        requestId: sanitizeString(requestId, 128),
+        ownerId: sanitizeString(uid, 128),
+        mimeType: 'image/jpeg',
+        dataUrl: compressedDataUrl,
+        createdAt: serverTimestamp(),
+      });
+      return `${FIRESTORE_RECEIPT_PREFIX}${receiptId}`;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+
+  // Fallback to server route when no requestId/uid context is passed
   const res = await fetch('/api/uploads/receipt', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ dataUrl }),
+    body: JSON.stringify({ dataUrl: compressedDataUrl }),
   });
 
   const rawText = await res.text();
@@ -876,6 +967,33 @@ export async function uploadReceiptImage(file: File): Promise<string> {
     throw new Error(json.error || 'Receipt upload failed.');
   }
   return String(json.url);
+}
+
+export async function fetchReceiptDataUrl(receiptUrl: string): Promise<string> {
+  if (!receiptUrl.startsWith(FIRESTORE_RECEIPT_PREFIX)) {
+    return receiptUrl;
+  }
+  const receiptId = receiptUrl.slice(FIRESTORE_RECEIPT_PREFIX.length).trim();
+  if (!receiptId) {
+    throw new Error('رابط السند غير صالح.');
+  }
+  const path = `receipts/${receiptId}`;
+  try {
+    const snap = await getDoc(doc(db, 'receipts', receiptId));
+    if (!snap.exists()) {
+      throw new Error('لم يتم العثور على صورة السند في قاعدة البيانات.');
+    }
+    const data = snap.data() as { dataUrl?: string };
+    if (!data.dataUrl) {
+      throw new Error('بيانات صورة السند غير مكتملة.');
+    }
+    return data.dataUrl;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('السند')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.GET, path);
+  }
 }
 
 // --- Jobs & Matching ---
@@ -1290,7 +1408,9 @@ export async function submitEmployerRating(params: {
 export async function fetchAllEmployerRatings(): Promise<EmployerRating[]> {
   const path = 'employerRatings';
   try {
-    const snap = await getDocs(query(collection(db, path), limit(200)));
+    const snap = await getDocs(
+      query(collection(db, path), where('rating', '>=', 1), limit(200)),
+    );
     return snap.docs
       .map((d) => d.data() as EmployerRating)
       .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
