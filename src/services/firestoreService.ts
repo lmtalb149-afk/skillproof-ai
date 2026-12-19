@@ -1,4 +1,6 @@
 import {
+  arrayRemove,
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
@@ -45,6 +47,57 @@ import {
 
 function sanitizeString(value: string, maxLen: number): string {
   return value.trim().slice(0, maxLen);
+}
+
+/**
+ * Converts raw Firebase / FirestoreErrorInfo JSON errors into clear Arabic or English user messages.
+ */
+export function formatFirestoreUserError(error: unknown, lang: 'ar' | 'en' = 'ar'): string {
+  const raw = error instanceof Error ? error.message : String(error || '');
+  let innerMsg = raw;
+  let targetPath = '';
+
+  if (raw.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw) as { error?: string; path?: string };
+      if (parsed?.error) innerMsg = String(parsed.error);
+      if (parsed?.path) targetPath = String(parsed.path);
+    } catch {
+      // Keep raw message if JSON parsing fails
+    }
+  }
+
+  const lower = innerMsg.toLowerCase();
+  if (lower.includes('missing or insufficient permissions') || lower.includes('permission-denied')) {
+    if (targetPath.startsWith('users/')) {
+      return lang === 'ar'
+        ? 'تعذر حفظ التعديل في حسابك بسبب صلاحيات قاعدة البيانات (Firestore Rules). تأكد من تسجيل الدخول بحسابك الصحيح ثم أعد المحاولة، أو انشر قواعد firestore.rules المحدّثة من لوحة Firebase.'
+        : 'Could not save changes to your account due to Firestore security rules. Please make sure you are signed in to your own account and that the latest firestore.rules are published.';
+    }
+    return lang === 'ar'
+      ? 'ليس لديك صلاحية تنفيذ هذا الإجراء حالياً. تأكد من تسجيل الدخول وإعادة المحاولة، أو راجع قواعد أمان Firestore.'
+      : 'You do not have permission to perform this action right now. Please sign in again or review Firestore security rules.';
+  }
+
+  if (lower.includes('not authenticated') || lower.includes('auth/')) {
+    return lang === 'ar'
+      ? 'انتهت جلسة تسجيل الدخول. يرجى تسجيل الدخول مجدداً والمحاولة مرة أخرى.'
+      : 'Your sign-in session expired. Please sign in again and retry.';
+  }
+
+  if (lower.includes('client is offline') || lower.includes('unavailable') || lower.includes('network')) {
+    return lang === 'ar'
+      ? 'تعذر الاتصال بقاعدة البيانات. تحقق من اتصال الإنترنت وأعد المحاولة.'
+      : 'Could not connect to the database. Please check your internet connection and retry.';
+  }
+
+  if (lower.includes('quota exceeded')) {
+    return lang === 'ar'
+      ? 'تم الوصول إلى الحد اليومي المؤقت لقاعدة البيانات. يرجى المحاولة لاحقاً.'
+      : 'Daily database quota has been exceeded. Please try again later.';
+  }
+
+  return innerMsg || (lang === 'ar' ? 'حدث خطأ غير متوقع أثناء حفظ البيانات.' : 'An unexpected error occurred while saving.');
 }
 
 export function normalizeUsername(raw: string): string {
@@ -409,15 +462,23 @@ export async function updateUserProfileDetails(params: {
   const skills = sanitizeSkillList(params.skills, 30);
   const verifiedSkills = sanitizeSkillList(params.verifiedSkills, 30);
 
+  const targetUid = auth.currentUser?.uid;
+  if (!targetUid) {
+    throw new Error('NOT_AUTHENTICATED');
+  }
+  if (params.uid && params.uid !== targetUid) {
+    throw new Error('Missing or insufficient permissions.');
+  }
+
   try {
-    await updateDoc(doc(db, 'users', params.uid), {
+    await updateDoc(doc(db, 'users', targetUid), {
       name,
       phone,
       headline,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `users/${params.uid}`);
+    handleFirestoreError(error, OperationType.UPDATE, `users/${targetUid}`);
   }
 
   if (params.role === 'job_seeker') {
@@ -468,6 +529,174 @@ export async function updateUserProfileDetails(params: {
   return { name, phone, headline };
 }
 
+export async function addUserSkill(params: {
+  uid: string;
+  username?: string;
+  role: UserRole;
+  name: string;
+  headline?: string;
+  skill: string;
+  currentSkills: string[];
+  currentVerifiedSkills: string[];
+}): Promise<{ skills: string[]; verifiedSkills: string[] }> {
+  const currentUid = auth.currentUser?.uid;
+  if (!currentUid) {
+    throw new Error('NOT_AUTHENTICATED');
+  }
+  const cleanSkill = sanitizeString(params.skill, 60);
+  if (!cleanSkill) {
+    return { skills: params.currentSkills, verifiedSkills: params.currentVerifiedSkills };
+  }
+  const cleanName = sanitizeString(params.name, 100);
+  const cleanHeadline = sanitizeString(params.headline || '', 160);
+  const mergedSkills = sanitizeSkillList([...params.currentSkills, cleanSkill], 30);
+  const verifiedSkills = sanitizeSkillList(params.currentVerifiedSkills, 30);
+
+  try {
+    await updateDoc(doc(db, 'users', currentUid), {
+      skills: arrayUnion(cleanSkill),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${currentUid}`);
+  }
+
+  if (params.role === 'job_seeker') {
+    try {
+      await setDoc(
+        doc(db, 'talent_profiles', currentUid),
+        {
+          uid: currentUid,
+          name: cleanName,
+          ...(params.username ? { username: params.username } : {}),
+          role: 'job_seeker',
+          headline: cleanHeadline,
+          skills: mergedSkills,
+          verifiedSkills,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      );
+
+      if (params.username) {
+        const key = normalizeUsername(params.username);
+        if (key.length >= 2) {
+          const certSnap = await getDoc(doc(db, 'public_certificates', key));
+          const prevScores: Record<string, number> = certSnap.exists()
+            ? { ...((certSnap.data() as PublicCertificate).skillScores || {}) }
+            : {};
+          await setDoc(
+            doc(db, 'public_certificates', key),
+            {
+              username: key,
+              uid: currentUid,
+              name: cleanName,
+              headline: cleanHeadline,
+              skills: mergedSkills,
+              verifiedSkills,
+              skillScores: prevScores,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true },
+          );
+        }
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `talent_profiles/${currentUid}`);
+    }
+  }
+
+  return { skills: mergedSkills, verifiedSkills };
+}
+
+export async function removeUserSkill(params: {
+  uid: string;
+  username?: string;
+  role: UserRole;
+  name: string;
+  headline?: string;
+  skillToRemove: string;
+  currentSkills: string[];
+  currentVerifiedSkills: string[];
+}): Promise<{ skills: string[]; verifiedSkills: string[] }> {
+  const currentUid = auth.currentUser?.uid;
+  if (!currentUid) {
+    throw new Error('NOT_AUTHENTICATED');
+  }
+  const cleanName = sanitizeString(params.name, 100);
+  const cleanHeadline = sanitizeString(params.headline || '', 160);
+  const nextSkills = sanitizeSkillList(
+    params.currentSkills.filter((s) => s !== params.skillToRemove),
+    30,
+  );
+  const verifiedToRemove = params.currentVerifiedSkills.filter(
+    (s) => s.toLowerCase() === params.skillToRemove.toLowerCase(),
+  );
+  const nextVerified = sanitizeSkillList(
+    params.currentVerifiedSkills.filter(
+      (s) => s.toLowerCase() !== params.skillToRemove.toLowerCase(),
+    ),
+    30,
+  );
+
+  try {
+    await updateDoc(doc(db, 'users', currentUid), {
+      skills: arrayRemove(params.skillToRemove),
+      ...(verifiedToRemove.length > 0 ? { verifiedSkills: arrayRemove(...verifiedToRemove) } : {}),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${currentUid}`);
+  }
+
+  if (params.role === 'job_seeker') {
+    try {
+      await setDoc(
+        doc(db, 'talent_profiles', currentUid),
+        {
+          uid: currentUid,
+          name: cleanName,
+          ...(params.username ? { username: params.username } : {}),
+          role: 'job_seeker',
+          headline: cleanHeadline,
+          skills: nextSkills,
+          verifiedSkills: nextVerified,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      );
+
+      if (params.username) {
+        const key = normalizeUsername(params.username);
+        if (key.length >= 2) {
+          const certSnap = await getDoc(doc(db, 'public_certificates', key));
+          const prevScores: Record<string, number> = certSnap.exists()
+            ? { ...((certSnap.data() as PublicCertificate).skillScores || {}) }
+            : {};
+          await setDoc(
+            doc(db, 'public_certificates', key),
+            {
+              username: key,
+              uid: currentUid,
+              name: cleanName,
+              headline: cleanHeadline,
+              skills: nextSkills,
+              verifiedSkills: nextVerified,
+              skillScores: prevScores,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true },
+          );
+        }
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `talent_profiles/${currentUid}`);
+    }
+  }
+
+  return { skills: nextSkills, verifiedSkills: nextVerified };
+}
+
 export async function updateUserSkills(params: {
   uid: string;
   username?: string;
@@ -478,27 +707,32 @@ export async function updateUserSkills(params: {
   verifiedSkills: string[];
   skillScoreUpdate?: { skill: string; score: number };
 }): Promise<{ skills: string[]; verifiedSkills: string[] }> {
+  const currentUid = auth.currentUser?.uid;
+  if (!currentUid) {
+    throw new Error('NOT_AUTHENTICATED');
+  }
+  const targetUid = currentUid;
   const skills = sanitizeSkillList(params.skills, 30);
   const verifiedSkills = sanitizeSkillList(params.verifiedSkills, 30);
   const cleanName = sanitizeString(params.name, 100);
   const cleanHeadline = sanitizeString(params.headline || '', 160);
 
   try {
-    await updateDoc(doc(db, 'users', params.uid), {
+    await updateDoc(doc(db, 'users', targetUid), {
       skills,
       verifiedSkills,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `users/${params.uid}`);
+    handleFirestoreError(error, OperationType.UPDATE, `users/${targetUid}`);
   }
 
   if (params.role === 'job_seeker') {
     try {
       await setDoc(
-        doc(db, 'talent_profiles', params.uid),
+        doc(db, 'talent_profiles', targetUid),
         {
-          uid: params.uid,
+          uid: targetUid,
           name: cleanName,
           ...(params.username ? { username: params.username } : {}),
           role: 'job_seeker',
@@ -528,7 +762,7 @@ export async function updateUserSkills(params: {
             doc(db, 'public_certificates', key),
             {
               username: key,
-              uid: params.uid,
+              uid: targetUid,
               name: cleanName,
               headline: cleanHeadline,
               skills,
@@ -541,7 +775,7 @@ export async function updateUserSkills(params: {
         }
       }
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `talent_profiles/${params.uid}`);
+      handleFirestoreError(error, OperationType.WRITE, `talent_profiles/${targetUid}`);
     }
   }
 

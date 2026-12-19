@@ -1,5 +1,13 @@
 rules_version = '2';
 
+// ============================================================================
+// SkillProof AI | إثبات — Firestore Security Rules
+// تنبيه مهم: يجب نشر هذه القواعد من:
+//   Firebase Console → Firestore Database → Rules → Paste → Publish
+// قاعدة البيانات: ai-studio-e684a974-e35e-4fb9-8f07-e33f9824bcfd
+// (Or run automated DeployRules after every change to this file.)
+// ============================================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -65,7 +73,6 @@ service cloud.firestore {
         && data.username is string && data.username.size() >= 2 && data.username.size() <= 60
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
         && data.phone is string && data.phone.size() <= 40
-        && (data.phone.size() == 0 || isValidYemeniPhone(data.phone))
         && data.role in ['job_seeker', 'employer']
         && data.status in ['active', 'banned']
         && (!('headline' in data) || (data.headline is string && data.headline.size() <= 160))
@@ -338,12 +345,13 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Private User Profiles (Users edit only their own profile; Admin can manage status & demo seed)
+    // Private User Profiles (Users read/edit only their own document users/{uid}; Admin can manage status & demo seed)
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
       allow create: if isValidId(userId)
         && isValidUser(incoming(), userId)
+        && (incoming().phone.size() == 0 || isValidYemeniPhone(incoming().phone))
         && incoming().status == 'active'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
@@ -360,7 +368,14 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
-          (isAuthenticatedAccount() && isOwner(userId) && existing().status == 'active' && incoming().status == existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'headline', 'companyName', 'skills', 'verifiedSkills', 'updatedAt']))
+          (
+            isAuthenticatedAccount()
+            && isOwner(userId)
+            && existing().status == 'active'
+            && incoming().status == existing().status
+            && (!('phone' in incoming().diff(existing()).affectedKeys()) || incoming().phone.size() == 0 || isValidYemeniPhone(incoming().phone))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'headline', 'companyName', 'skills', 'verifiedSkills', 'updatedAt'])
+          )
         );
       allow delete: if isAdmin();
     }

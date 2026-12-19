@@ -28,6 +28,7 @@ import {
 import { getTranslations } from '../i18n';
 import { analyzeJobMatch, computeQuickMatch } from '../services/aiService';
 import {
+  addUserSkill,
   buildEmployerRatingMap,
   declineWorkRequest,
   deletePortfolioItem,
@@ -37,8 +38,10 @@ import {
   fetchOpenJobs,
   fetchSeekerWorkRequests,
   fetchUserAssessments,
+  formatFirestoreUserError,
   formatYemeniWhatsAppHref,
   normalizeYemeniPhone,
+  removeUserSkill,
   submitEmployerRating,
   submitJobApplication,
   updateUserProfileDetails,
@@ -190,15 +193,15 @@ export function JobSeekerWorkspace({
     setSavingSkill(true);
     setSkillError(null);
     try {
-      const nextSkills = [...userProfile.skills, cleaned];
-      const res = await updateUserSkills({
+      const res = await addUserSkill({
         uid: userProfile.uid,
         username: userProfile.username,
         role: userProfile.role,
         name: userProfile.name,
         headline: userProfile.headline,
-        skills: nextSkills,
-        verifiedSkills: userProfile.verifiedSkills,
+        skill: cleaned,
+        currentSkills: userProfile.skills,
+        currentVerifiedSkills: userProfile.verifiedSkills,
       });
       onProfileUpdated({
         ...userProfile,
@@ -207,7 +210,7 @@ export function JobSeekerWorkspace({
       });
       setNewSkill('');
     } catch (err) {
-      setSkillError(err instanceof Error ? err.message : 'Failed to add skill.');
+      setSkillError(formatFirestoreUserError(err, lang));
     } finally {
       setSavingSkill(false);
     }
@@ -217,18 +220,15 @@ export function JobSeekerWorkspace({
     setSavingSkill(true);
     setSkillError(null);
     try {
-      const nextSkills = userProfile.skills.filter((s) => s !== skillToRemove);
-      const nextVerified = userProfile.verifiedSkills.filter(
-        (s) => s.toLowerCase() !== skillToRemove.toLowerCase(),
-      );
-      const res = await updateUserSkills({
+      const res = await removeUserSkill({
         uid: userProfile.uid,
         username: userProfile.username,
         role: userProfile.role,
         name: userProfile.name,
         headline: userProfile.headline,
-        skills: nextSkills,
-        verifiedSkills: nextVerified,
+        skillToRemove,
+        currentSkills: userProfile.skills,
+        currentVerifiedSkills: userProfile.verifiedSkills,
       });
       onProfileUpdated({
         ...userProfile,
@@ -236,7 +236,7 @@ export function JobSeekerWorkspace({
         verifiedSkills: res.verifiedSkills,
       });
     } catch (err) {
-      setSkillError(err instanceof Error ? err.message : 'Failed to remove skill.');
+      setSkillError(formatFirestoreUserError(err, lang));
     } finally {
       setSavingSkill(false);
     }
@@ -331,7 +331,7 @@ export function JobSeekerWorkspace({
       });
       setApplications((prev) => [app, ...prev.filter((p) => p.id !== app.id)]);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to submit application.');
+      setActionError(formatFirestoreUserError(err, lang));
     } finally {
       setApplyingJobId(null);
     }
@@ -387,7 +387,7 @@ export function JobSeekerWorkspace({
       setEditingProfile(false);
       setProfileNotice(t.profileUpdatedSuccess);
     } catch (err) {
-      setProfileError(err instanceof Error ? err.message : 'Failed to update profile.');
+      setProfileError(formatFirestoreUserError(err, lang));
     } finally {
       setSavingProfile(false);
     }

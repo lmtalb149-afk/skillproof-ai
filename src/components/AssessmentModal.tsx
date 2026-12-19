@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, RotateCcw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { getTranslations } from '../i18n';
 import { generateSkillAssessment } from '../services/aiService';
-import { saveAssessmentResult } from '../services/firestoreService';
+import { formatFirestoreUserError, saveAssessmentResult } from '../services/firestoreService';
 import { AssessmentQuestion, Language } from '../types';
 
 interface AssessmentModalProps {
@@ -104,7 +104,7 @@ export function AssessmentModal({
       onResultSaved();
       setResult({ score, correctCount, passed });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save assessment result.');
+      setError(formatFirestoreUserError(err, lang));
     } finally {
       setSubmitting(false);
     }

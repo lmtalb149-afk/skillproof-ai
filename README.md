@@ -39,3 +39,14 @@
 - **مفتاح Gemini AI (`GEMINI_API_KEY`)**:
   - أضفه داخل **Vercel → Project Settings → Environment Variables** باسم `GEMINI_API_KEY` ثم أعد النشر (Redeploy).
   - يُستخدم **على الخادم فقط** داخل دوال `/api/ai/*` و`server.ts`. لا تقم أبداً بتسميته `VITE_GEMINI_API_KEY` أو وضعه في كود الواجهة الأمامية لحمايته من الانكشاف في المتصفح.
+
+## خطوات نشر قواعد أمان Firestore (Firestore Rules)
+
+لتجنّب خطأ `Missing or insufficient permissions` وضمان عمل جميع الميزات (إضافة المهارات، معرض الأعمال، الوظائف، الطلبات، رفع السندات، والشهادات العامة):
+
+1. افتح ملف `firestore.rules` في جذر المشروع وانسخ محتواه بالكامل.
+2. انتقل إلى **Firebase Console** واختر المشروع (`gen-lang-client-0840274864`).
+3. من القائمة الجانبية افتح **Firestore Database** وتأكد من اختيار قاعدة البيانات **`ai-studio-e684a974-e35e-4fb9-8f07-e33f9824bcfd`**.
+4. افتح تبويب **Rules**.
+5. احذف المحتوى القديم والصق محتوى ملف `firestore.rules` بالكامل.
+6. اضغط **Publish** وانتظر بضع ثوانٍ حتى يظهر تأكيد النشر، ثم حدّث صفحة الموقع.
