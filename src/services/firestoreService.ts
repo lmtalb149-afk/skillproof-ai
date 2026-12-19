@@ -483,44 +483,52 @@ export async function updateUserProfileDetails(params: {
 
   if (params.role === 'job_seeker') {
     try {
-      await setDoc(
-        doc(db, 'talent_profiles', params.uid),
-        {
-          uid: params.uid,
-          name,
-          ...(params.username ? { username: params.username } : {}),
-          role: 'job_seeker',
-          headline,
-          skills,
-          verifiedSkills,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      );
+      const tasks: Promise<unknown>[] = [
+        setDoc(
+          doc(db, 'talent_profiles', params.uid),
+          {
+            uid: params.uid,
+            name,
+            ...(params.username ? { username: params.username } : {}),
+            role: 'job_seeker',
+            headline,
+            skills,
+            verifiedSkills,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        ),
+      ];
 
       if (params.username) {
         const key = normalizeUsername(params.username);
         if (key.length >= 2) {
-          const certSnap = await getDoc(doc(db, 'public_certificates', key));
-          const prevScores = certSnap.exists()
-            ? ((certSnap.data() as PublicCertificate).skillScores || {})
-            : {};
-          await setDoc(
-            doc(db, 'public_certificates', key),
-            {
-              username: key,
-              uid: params.uid,
-              name,
-              headline,
-              skills,
-              verifiedSkills,
-              skillScores: prevScores,
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true },
+          tasks.push(
+            (async () => {
+              const certSnap = await getDoc(doc(db, 'public_certificates', key));
+              const prevScores = certSnap.exists()
+                ? ((certSnap.data() as PublicCertificate).skillScores || {})
+                : {};
+              await setDoc(
+                doc(db, 'public_certificates', key),
+                {
+                  username: key,
+                  uid: params.uid,
+                  name,
+                  headline,
+                  skills,
+                  verifiedSkills,
+                  skillScores: prevScores,
+                  updatedAt: serverTimestamp(),
+                },
+                { merge: true },
+              );
+            })(),
           );
         }
       }
+
+      await Promise.all(tasks);
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `talent_profiles/${params.uid}`);
     }
@@ -563,44 +571,52 @@ export async function addUserSkill(params: {
 
   if (params.role === 'job_seeker') {
     try {
-      await setDoc(
-        doc(db, 'talent_profiles', currentUid),
-        {
-          uid: currentUid,
-          name: cleanName,
-          ...(params.username ? { username: params.username } : {}),
-          role: 'job_seeker',
-          headline: cleanHeadline,
-          skills: mergedSkills,
-          verifiedSkills,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      );
+      const tasks: Promise<unknown>[] = [
+        setDoc(
+          doc(db, 'talent_profiles', currentUid),
+          {
+            uid: currentUid,
+            name: cleanName,
+            ...(params.username ? { username: params.username } : {}),
+            role: 'job_seeker',
+            headline: cleanHeadline,
+            skills: mergedSkills,
+            verifiedSkills,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        ),
+      ];
 
       if (params.username) {
         const key = normalizeUsername(params.username);
         if (key.length >= 2) {
-          const certSnap = await getDoc(doc(db, 'public_certificates', key));
-          const prevScores: Record<string, number> = certSnap.exists()
-            ? { ...((certSnap.data() as PublicCertificate).skillScores || {}) }
-            : {};
-          await setDoc(
-            doc(db, 'public_certificates', key),
-            {
-              username: key,
-              uid: currentUid,
-              name: cleanName,
-              headline: cleanHeadline,
-              skills: mergedSkills,
-              verifiedSkills,
-              skillScores: prevScores,
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true },
+          tasks.push(
+            (async () => {
+              const certSnap = await getDoc(doc(db, 'public_certificates', key));
+              const prevScores: Record<string, number> = certSnap.exists()
+                ? { ...((certSnap.data() as PublicCertificate).skillScores || {}) }
+                : {};
+              await setDoc(
+                doc(db, 'public_certificates', key),
+                {
+                  username: key,
+                  uid: currentUid,
+                  name: cleanName,
+                  headline: cleanHeadline,
+                  skills: mergedSkills,
+                  verifiedSkills,
+                  skillScores: prevScores,
+                  updatedAt: serverTimestamp(),
+                },
+                { merge: true },
+              );
+            })(),
           );
         }
       }
+
+      await Promise.all(tasks);
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `talent_profiles/${currentUid}`);
     }
@@ -651,44 +667,52 @@ export async function removeUserSkill(params: {
 
   if (params.role === 'job_seeker') {
     try {
-      await setDoc(
-        doc(db, 'talent_profiles', currentUid),
-        {
-          uid: currentUid,
-          name: cleanName,
-          ...(params.username ? { username: params.username } : {}),
-          role: 'job_seeker',
-          headline: cleanHeadline,
-          skills: nextSkills,
-          verifiedSkills: nextVerified,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      );
+      const tasks: Promise<unknown>[] = [
+        setDoc(
+          doc(db, 'talent_profiles', currentUid),
+          {
+            uid: currentUid,
+            name: cleanName,
+            ...(params.username ? { username: params.username } : {}),
+            role: 'job_seeker',
+            headline: cleanHeadline,
+            skills: nextSkills,
+            verifiedSkills: nextVerified,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        ),
+      ];
 
       if (params.username) {
         const key = normalizeUsername(params.username);
         if (key.length >= 2) {
-          const certSnap = await getDoc(doc(db, 'public_certificates', key));
-          const prevScores: Record<string, number> = certSnap.exists()
-            ? { ...((certSnap.data() as PublicCertificate).skillScores || {}) }
-            : {};
-          await setDoc(
-            doc(db, 'public_certificates', key),
-            {
-              username: key,
-              uid: currentUid,
-              name: cleanName,
-              headline: cleanHeadline,
-              skills: nextSkills,
-              verifiedSkills: nextVerified,
-              skillScores: prevScores,
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true },
+          tasks.push(
+            (async () => {
+              const certSnap = await getDoc(doc(db, 'public_certificates', key));
+              const prevScores: Record<string, number> = certSnap.exists()
+                ? { ...((certSnap.data() as PublicCertificate).skillScores || {}) }
+                : {};
+              await setDoc(
+                doc(db, 'public_certificates', key),
+                {
+                  username: key,
+                  uid: currentUid,
+                  name: cleanName,
+                  headline: cleanHeadline,
+                  skills: nextSkills,
+                  verifiedSkills: nextVerified,
+                  skillScores: prevScores,
+                  updatedAt: serverTimestamp(),
+                },
+                { merge: true },
+              );
+            })(),
           );
         }
       }
+
+      await Promise.all(tasks);
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `talent_profiles/${currentUid}`);
     }
@@ -729,51 +753,59 @@ export async function updateUserSkills(params: {
 
   if (params.role === 'job_seeker') {
     try {
-      await setDoc(
-        doc(db, 'talent_profiles', targetUid),
-        {
-          uid: targetUid,
-          name: cleanName,
-          ...(params.username ? { username: params.username } : {}),
-          role: 'job_seeker',
-          headline: cleanHeadline,
-          skills,
-          verifiedSkills,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      );
+      const tasks: Promise<unknown>[] = [
+        setDoc(
+          doc(db, 'talent_profiles', targetUid),
+          {
+            uid: targetUid,
+            name: cleanName,
+            ...(params.username ? { username: params.username } : {}),
+            role: 'job_seeker',
+            headline: cleanHeadline,
+            skills,
+            verifiedSkills,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        ),
+      ];
 
       if (params.username) {
         const key = normalizeUsername(params.username);
         if (key.length >= 2) {
-          const certSnap = await getDoc(doc(db, 'public_certificates', key));
-          const prevScores: Record<string, number> = certSnap.exists()
-            ? { ...((certSnap.data() as PublicCertificate).skillScores || {}) }
-            : {};
-          if (params.skillScoreUpdate) {
-            const existingScore = prevScores[params.skillScoreUpdate.skill] || 0;
-            prevScores[params.skillScoreUpdate.skill] = Math.max(
-              existingScore,
-              Math.round(params.skillScoreUpdate.score),
-            );
-          }
-          await setDoc(
-            doc(db, 'public_certificates', key),
-            {
-              username: key,
-              uid: targetUid,
-              name: cleanName,
-              headline: cleanHeadline,
-              skills,
-              verifiedSkills,
-              skillScores: prevScores,
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true },
+          tasks.push(
+            (async () => {
+              const certSnap = await getDoc(doc(db, 'public_certificates', key));
+              const prevScores: Record<string, number> = certSnap.exists()
+                ? { ...((certSnap.data() as PublicCertificate).skillScores || {}) }
+                : {};
+              if (params.skillScoreUpdate) {
+                const existingScore = prevScores[params.skillScoreUpdate.skill] || 0;
+                prevScores[params.skillScoreUpdate.skill] = Math.max(
+                  existingScore,
+                  Math.round(params.skillScoreUpdate.score),
+                );
+              }
+              await setDoc(
+                doc(db, 'public_certificates', key),
+                {
+                  username: key,
+                  uid: targetUid,
+                  name: cleanName,
+                  headline: cleanHeadline,
+                  skills,
+                  verifiedSkills,
+                  skillScores: prevScores,
+                  updatedAt: serverTimestamp(),
+                },
+                { merge: true },
+              );
+            })(),
           );
         }
       }
+
+      await Promise.all(tasks);
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `talent_profiles/${targetUid}`);
     }
@@ -1704,11 +1736,13 @@ export interface DemoDataSummary {
 }
 
 export async function countDemoRecordsAdmin(): Promise<DemoDataSummary> {
-  const counts: Record<string, number> = {};
-  for (const col of DEMO_COLLECTIONS) {
-    const snap = await getDocs(query(collection(db, col), where('isDemo', '==', true), limit(200)));
-    counts[col] = snap.size;
-  }
+  const entries = await Promise.all(
+    DEMO_COLLECTIONS.map(async (col) => {
+      const snap = await getDocs(query(collection(db, col), where('isDemo', '==', true), limit(200)));
+      return [col, snap.size] as const;
+    }),
+  );
+  const counts: Record<string, number> = Object.fromEntries(entries);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return {
     total,
@@ -1727,18 +1761,19 @@ export async function countDemoRecordsAdmin(): Promise<DemoDataSummary> {
 }
 
 export async function clearDemoDataAdmin(): Promise<number> {
-  let deletedCount = 0;
-  for (const col of DEMO_COLLECTIONS) {
-    const snap = await getDocs(query(collection(db, col), where('isDemo', '==', true), limit(200)));
-    if (snap.empty) continue;
+  const snaps = await Promise.all(
+    DEMO_COLLECTIONS.map((col) =>
+      getDocs(query(collection(db, col), where('isDemo', '==', true), limit(200))),
+    ),
+  );
+  const refs = snaps.flatMap((snap) => snap.docs.map((d) => d.ref));
+  const CHUNK_SIZE = 400;
+  for (let i = 0; i < refs.length; i += CHUNK_SIZE) {
     const batch = writeBatch(db);
-    snap.docs.forEach((d) => {
-      batch.delete(d.ref);
-      deletedCount += 1;
-    });
+    refs.slice(i, i + CHUNK_SIZE).forEach((ref) => batch.delete(ref));
     await batch.commit();
   }
-  return deletedCount;
+  return refs.length;
 }
 
 export async function generateDemoDataAdmin(): Promise<void> {

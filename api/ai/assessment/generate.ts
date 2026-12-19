@@ -2,9 +2,10 @@ import { GoogleGenAI } from '@google/genai';
 
 export const maxDuration = 60;
 
-const AI_MODEL = 'gemini-4-hydrogen';
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-helium';
 const TOTAL_TIMEOUT_MS = 48000;
-const ATTEMPT_TIMEOUT_MS = 22000;
+const ATTEMPT_TIMEOUT_MS = 18000;
 
 type AnyReq = {
   method?: string;
@@ -120,15 +121,15 @@ function isRetryableError(err: unknown): boolean {
   );
 }
 
-async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
+async function withRetry<T>(fn: (attempt: number) => Promise<T>, maxRetries = 2): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      return await fn();
+      return await fn(attempt);
     } catch (err) {
       lastError = err;
       if (attempt < maxRetries && isRetryableError(err)) {
-        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+        await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
         continue;
       }
       throw err;
@@ -265,10 +266,11 @@ export default async function handler(req: AnyReq, res: AnyRes) {
         : 'Write all questions, options, and explanations in clear, concise professional English.';
 
     const parsed = await withTimeout(
-      withRetry(async () => {
+      withRetry(async (attempt) => {
+        const model = attempt === 1 ? FALLBACK_MODEL : PRIMARY_MODEL;
         const interaction = await withTimeout(
           ai.interactions.create({
-            model: AI_MODEL,
+            model,
             system_instruction:
               'You are a senior technical & domain assessment designer. Create practical, scenario-based micro-assessments that test real applied competence rather than rote trivia.',
             input: `Generate exactly 5 multiple-choice assessment questions to verify practical proficiency in the skill: "${skill}". ${languageDirective} Each question must have 4 distinct options and exactly 1 unambiguous correct answer index (0-3).`,

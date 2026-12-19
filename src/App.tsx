@@ -222,8 +222,11 @@ export default function App() {
 
       setProfileLoading(true);
       try {
-        // Check if this Firebase account belongs to an Admin first — Admins NEVER go to Role Selection!
-        const adminAcc = await getAdminAccount(user.uid).catch(() => null);
+        // Check Admin & User profile in parallel to halve login/reload latency; Admins NEVER go to Role Selection
+        const [adminAcc, fetchedProfile] = await Promise.all([
+          getAdminAccount(user.uid).catch(() => null),
+          getUserProfile(user.uid).catch((err) => ({ __error: err })),
+        ]);
         const looksLikeAdminEmail =
           Boolean(user.email?.endsWith('@skillproof.local')) ||
           Boolean(user.email?.endsWith('@admin.ithbat.app'));
@@ -236,8 +239,12 @@ export default function App() {
           return;
         }
 
+        if (fetchedProfile && typeof fetchedProfile === 'object' && '__error' in fetchedProfile) {
+          throw fetchedProfile.__error;
+        }
+
         setIsAdminUser(false);
-        let profile = await getUserProfile(user.uid);
+        let profile = fetchedProfile as UserProfile | null;
         if (!profile && pendingSignupRef.current) {
           const pending = pendingSignupRef.current;
           pendingSignupRef.current = null;

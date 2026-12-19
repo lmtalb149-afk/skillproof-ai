@@ -2,9 +2,10 @@ import { GoogleGenAI } from '@google/genai';
 
 export const maxDuration = 60;
 
-const AI_MODEL = 'gemini-4-hydrogen';
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-helium';
 const TOTAL_TIMEOUT_MS = 48000;
-const ATTEMPT_TIMEOUT_MS = 22000;
+const ATTEMPT_TIMEOUT_MS = 18000;
 
 type AnyReq = {
   method?: string;
@@ -120,15 +121,15 @@ function isRetryableError(err: unknown): boolean {
   );
 }
 
-async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
+async function withRetry<T>(fn: (attempt: number) => Promise<T>, maxRetries = 2): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      return await fn();
+      return await fn(attempt);
     } catch (err) {
       lastError = err;
       if (attempt < maxRetries && isRetryableError(err)) {
-        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+        await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
         continue;
       }
       throw err;
@@ -266,10 +267,11 @@ export default async function handler(req: AnyReq, res: AnyRes) {
     });
 
     const parsed = await withTimeout(
-      withRetry(async () => {
+      withRetry(async (attempt) => {
+        const model = attempt === 1 ? FALLBACK_MODEL : PRIMARY_MODEL;
         const interaction = await withTimeout(
           ai.interactions.create({
-            model: AI_MODEL,
+            model,
             system_instruction:
               'You are an expert talent intelligence parser. Extract concise, standardized, verifiable skills from job descriptions.',
             input: `Job Title: ${title || 'Not specified'}\nJob Description:\n${description}\n\nExtract 4 to 10 concrete required skills (short 1-3 word skill labels, no degrees or soft fluff). Prefer concise industry-standard names${lang === 'ar' ? ' (keep technical frameworks/tools in English like React, Python, SQL, Figma, or clean Arabic for domain skills)' : ''}.`,
