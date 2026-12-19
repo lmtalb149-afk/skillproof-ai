@@ -92,7 +92,47 @@ export function InterviewCoachModal({
       setIsComplete(res.isComplete);
       if (res.evaluation) setEvaluation(res.evaluation);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to evaluate your response.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+            ? 'تعذر تقييم إجابتك. يرجى الضغط على "إعادة المحاولة".'
+            : 'Failed to evaluate your response. Please click Retry.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRetry = async () => {
+    if (messages.length === 0) {
+      await startSession();
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await sendInterviewTurn({
+        jobTitle: job.title,
+        jobDescription: job.description,
+        requiredSkills: job.requiredSkills,
+        verifiedSkills,
+        messages,
+        lang,
+      });
+      setMessages((prev) => [...prev, { role: 'assistant', content: res.reply }]);
+      setQuestionNum(res.questionNumber);
+      setTotalQuestions(res.totalQuestions);
+      setIsComplete(res.isComplete);
+      if (res.evaluation) setEvaluation(res.evaluation);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+            ? 'تعذر الاتصال بالمدرب الذكي. يرجى الضغط على "إعادة المحاولة".'
+            : 'Could not reach the AI coach. Please click Retry.',
+      );
     } finally {
       setLoading(false);
     }
@@ -187,8 +227,17 @@ export function InterviewCoachModal({
           )}
 
           {error && (
-            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm">
-              {error}
+            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span className="leading-relaxed">{error}</span>
+              <button
+                type="button"
+                onClick={handleRetry}
+                disabled={loading}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#14B8A6] hover:bg-teal-600 text-white text-xs font-semibold shrink-0 disabled:opacity-50 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</span>
+              </button>
             </div>
           )}
 

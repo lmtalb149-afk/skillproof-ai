@@ -7,6 +7,7 @@ import {
   MessageCircle,
   Phone,
   Plus,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Star,
@@ -86,6 +87,8 @@ export function EmployerWorkspace({
   const [selectedJobId, setSelectedJobId] = useState<string>('');
   const [aiTalentMatches, setAiTalentMatches] = useState<Record<string, MatchAnalysis>>({});
   const [rankingUid, setRankingUid] = useState<string | null>(null);
+  const [talentError, setTalentError] = useState<string | null>(null);
+  const [lastFailedTalent, setLastFailedTalent] = useState<TalentProfile | null>(null);
   const [updatingAppId, setUpdatingAppId] = useState<string | null>(null);
 
   const loadEmployerData = async () => {
@@ -255,6 +258,8 @@ export function EmployerWorkspace({
     if (!selectedJob) return;
     const key = `${selectedJob.id}_${talent.uid}`;
     setRankingUid(talent.uid);
+    setTalentError(null);
+    setLastFailedTalent(null);
     try {
       const res = await analyzeJobMatch({
         jobTitle: selectedJob.title,
@@ -265,6 +270,15 @@ export function EmployerWorkspace({
         lang,
       });
       setAiTalentMatches((prev) => ({ ...prev, [key]: res }));
+    } catch (err) {
+      setLastFailedTalent(talent);
+      setTalentError(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+            ? 'تعذر تحليل التطابق بالذكاء الاصطناعي. يرجى إعادة المحاولة.'
+            : 'Failed to run AI candidate match. Please retry.',
+      );
     } finally {
       setRankingUid(null);
     }
@@ -734,6 +748,23 @@ export function EmployerWorkspace({
               </div>
             )}
           </div>
+
+          {talentError && (
+            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span className="leading-relaxed">{talentError}</span>
+              {lastFailedTalent && (
+                <button
+                  type="button"
+                  onClick={() => handleRankCandidateWithAi(lastFailedTalent)}
+                  disabled={rankingUid !== null}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#14B8A6] hover:bg-teal-600 text-white text-xs font-semibold shrink-0 disabled:opacity-50 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</span>
+                </button>
+              )}
+            </div>
+          )}
 
           {talentPool.length === 0 ? (
             <div className="py-12 px-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/50 text-center">

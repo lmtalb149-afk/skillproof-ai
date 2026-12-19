@@ -6,7 +6,8 @@
 
 تم تجهيز المشروع للعمل كتطبيق React SPA على Vercel:
 
-- **`vercel.json`**: يعيد توجيه جميع المسارات الداخلية (`/showcase`, `/faq`, `/auth`, `/admin`, `/u/:username`) إلى `/index.html` لمنع أخطاء `404 Not Found` عند فتح الروابط مباشرة أو تحديث الصفحة.
+- **`vercel.json`**: يعيد توجيه جميع المسارات الداخلية (`/showcase`, `/faq`, `/auth`, `/admin`, `/u/:username`) إلى `/index.html` مع استثناء `/api/*` لتصل الطلبات مباشرة إلى دوال الخادم Serverless Functions.
+- **`/api/`**: دوال Vercel Serverless Functions (`maxDuration = 60`) لتشغيل جميع خدمات الذكاء الاصطناعي (`/api/ai/assessment/generate`, `/api/ai/extract-skills`, `/api/ai/match`, `/api/ai/interview`) مع إعادة المحاولة التلقائية ومعالجة آمنة لأخطاء JSON.
 - **`vite.config.ts`**: يحتوي على `base: '/'` ومجلد ناتج البناء `dist`.
 - **`package.json`**: أمر البناء هو `vite build`.
 
@@ -36,5 +37,5 @@
   - `VITE_FIREBASE_FIRESTORE_DATABASE_ID`
   - `VITE_FIREBASE_MEASUREMENT_ID`
 - **مفتاح Gemini AI (`GEMINI_API_KEY`)**:
-  - يُستخدم **على الخادم فقط** داخل مسارات `/api/ai/*` في `server.ts`. لا تقم أبداً بتسميته `VITE_GEMINI_API_KEY` أو وضعه في كود الواجهة الأمامية لحمايته من الانكشاف في المتصفح.
-  - عند الاستضافة الثابتة على Vercel فقط، ستعمل جميع ميزات الواجهة وقاعدة البيانات Firestore والمصادقة مباشرة، بينما تتطلب مسارات `/api/ai/*` ورفع السندات `/api/uploads/receipt` تشغيل خادم `server.ts` (أو نقلها إلى Serverless Functions / Cloud Run) مع ضبط `GEMINI_API_KEY`.
+  - أضفه داخل **Vercel → Project Settings → Environment Variables** باسم `GEMINI_API_KEY` ثم أعد النشر (Redeploy).
+  - يُستخدم **على الخادم فقط** داخل دوال `/api/ai/*` و`server.ts`. لا تقم أبداً بتسميته `VITE_GEMINI_API_KEY` أو وضعه في كود الواجهة الأمامية لحمايته من الانكشاف في المتصفح.

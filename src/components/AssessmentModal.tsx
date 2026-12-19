@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldAlert, ShieldCheck, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, RotateCcw, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { getTranslations } from '../i18n';
 import { generateSkillAssessment } from '../services/aiService';
 import { saveAssessmentResult } from '../services/firestoreService';
@@ -36,29 +36,38 @@ export function AssessmentModal({
     passed: boolean;
   } | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    async function loadQuiz() {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await generateSkillAssessment(skill, lang);
-        if (active) {
-          setQuestions(data.questions);
-        }
-      } catch (err) {
-        if (active) {
-          setError(err instanceof Error ? err.message : 'Failed to generate assessment.');
-        }
-      } finally {
-        if (active) setLoading(false);
+  const loadQuiz = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setCurrentIndex(0);
+    setAnswers({});
+    try {
+      const data = await generateSkillAssessment(skill, lang);
+      if (!data?.questions || data.questions.length === 0) {
+        throw new Error(
+          lang === 'ar'
+            ? 'لم تصل أسئلة الاختبار بشكل مكتمل. يرجى الضغط على "إعادة المحاولة".'
+            : 'No quiz questions were returned. Please click Retry.',
+        );
       }
+      setQuestions(data.questions);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+            ? 'تعذر توليد أسئلة الاختبار. يرجى إعادة المحاولة.'
+            : 'Failed to generate assessment. Please retry.',
+      );
+    } finally {
+      setLoading(false);
     }
-    loadQuiz();
-    return () => {
-      active = false;
-    };
   }, [skill, lang]);
+
+  useEffect(() => {
+    loadQuiz();
+  }, [loadQuiz]);
 
   const handleSelectOption = (optionIndex: number) => {
     if (result) return;
@@ -148,16 +157,30 @@ export function AssessmentModal({
             </div>
           ) : error ? (
             <div className="py-8 text-center">
-              <p className="text-sm text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-4 mb-4">
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 flex items-center justify-center mb-4">
+                <ShieldAlert className="w-6 h-6 text-rose-600 dark:text-rose-400" />
+              </div>
+              <p className="text-sm text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl p-4 mb-5 leading-relaxed">
                 {error}
               </p>
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-5 py-2.5 rounded-xl bg-[#0F172A] text-white text-sm font-medium cursor-pointer"
-              >
-                {t.closeModal}
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={loadQuiz}
+                  disabled={loading}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#14B8A6] hover:bg-teal-600 text-white text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-5 py-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-sm font-medium transition-colors cursor-pointer"
+                >
+                  {t.closeModal}
+                </button>
+              </div>
             </div>
           ) : result ? (
             <div className="space-y-6">

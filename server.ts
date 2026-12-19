@@ -31,18 +31,105 @@ function safeParseJson<T>(raw: string | undefined, fallbackError: string): T {
   return JSON.parse(cleaned) as T;
 }
 
-function extractGeminiError(err: unknown): { status: number; message: string } {
+function isRetryableError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
+  if (
+    msg.includes('GEMINI_API_KEY') ||
+    msg.includes('API_KEY_INVALID') ||
+    msg.includes('PERMISSION_DENIED') ||
+    msg.includes('403') ||
+    msg.includes('400')
+  ) {
+    return false;
+  }
+  return (
+    msg.includes('429') ||
+    msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.includes('500') ||
+    msg.includes('502') ||
+    msg.includes('503') ||
+    msg.includes('504') ||
+    msg.includes('fetch failed') ||
+    msg.includes('ETIMEDOUT') ||
+    msg.includes('ECONNRESET') ||
+    msg.includes('Empty response')
+  );
+}
+
+async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries && isRetryableError(err)) {
+        await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError;
+}
+
+function extractGeminiError(
+  err: unknown,
+  lang: 'ar' | 'en' = 'ar',
+): { status: number; message: string } {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (msg.includes('GEMINI_API_KEY')) {
+    return {
+      status: 503,
+      message:
+        lang === 'ar'
+          ? 'خدمة الذكاء الاصطناعي غير مهيأة حالياً على الخادم. يرجى إضافة GEMINI_API_KEY في إعدادات متغيرات البيئة.'
+          : 'GEMINI_API_KEY is not configured on the server.',
+    };
+  }
   if (msg.includes('403') || msg.includes('PERMISSION_DENIED')) {
-    return { status: 403, message: 'Gemini API permission denied. Please verify your API key in Settings > Secrets.' };
+    return {
+      status: 403,
+      message:
+        lang === 'ar'
+          ? 'تم رفض الوصول إلى خدمة الذكاء الاصطناعي. يرجى التحقق من صلاحية GEMINI_API_KEY.'
+          : 'Gemini API permission denied. Please verify your API key in Settings > Secrets.',
+    };
   }
   if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
-    return { status: 429, message: 'Gemini API rate limit reached. Please try again in a moment.' };
+    return {
+      status: 429,
+      message:
+        lang === 'ar'
+          ? 'تم الوصول إلى حد الطلبات المؤقت لخدمة الذكاء الاصطناعي. يرجى الانتظار لحظات والمحاولة مجدداً.'
+          : 'Gemini API rate limit reached. Please try again in a moment.',
+    };
   }
   if (msg.includes('API_KEY_INVALID') || msg.includes('400')) {
-    return { status: 400, message: msg };
+    return {
+      status: 400,
+      message:
+        lang === 'ar'
+          ? 'مفتاح GEMINI_API_KEY غير صالح أو البيانات المرسلة غير مكتملة.'
+          : msg,
+    };
   }
-  return { status: 500, message: msg || 'Unexpected AI service error.' };
+  if (msg.includes('JSON') || msg.includes('Empty response')) {
+    return {
+      status: 502,
+      message:
+        lang === 'ar'
+          ? 'تعذر قراءة رد خدمة الذكاء الاصطناعي بشكل صحيح. يرجى الضغط على "إعادة المحاولة".'
+          : 'Could not parse AI service response. Please retry.',
+    };
+  }
+  return {
+    status: 500,
+    message:
+      lang === 'ar'
+        ? 'حدث خطأ غير متوقع أثناء الاتصال بخدمة الذكاء الاصطناعي. يرجى إعادة المحاولة.'
+        : msg || 'Unexpected AI service error.',
+  };
 }
 
 async function startServer() {
@@ -96,7 +183,7 @@ async function startServer() {
           ? 'Write all questions, options, and explanations in clear, natural modern Arabic (keeping standard technical terms like React, SQL, API in English where appropriate).'
           : 'Write all questions, options, and explanations in clear, concise professional English.';
 
-      const interaction = await ai.interactions.create({
+      const interaction = await withRetry(() => ai.interactions.create({
         model: MODEL,
         system_instruction:
           'You are a senior technical & domain assessment designer. Create practical, scenario-based micro-assessments that test real applied competence rather than rote trivia.',
@@ -130,7 +217,7 @@ async function startServer() {
             required: ['questions'],
           },
         },
-      });
+      }));
 
       const parsed = safeParseJson<{
         questions: Array<{
@@ -159,7 +246,8 @@ async function startServer() {
 
       res.json({ skill, questions });
     } catch (err) {
-      const { status, message } = extractGeminiError(err);
+      const reqLang = req.body?.lang === 'en' ? 'en' : 'ar';
+      const { status, message } = extractGeminiError(err, reqLang);
       res.status(status).json({ error: message });
     }
   });
@@ -178,7 +266,7 @@ async function startServer() {
       }
 
       const ai = getAiClient();
-      const interaction = await ai.interactions.create({
+      const interaction = await withRetry(() => ai.interactions.create({
         model: MODEL,
         system_instruction:
           'You are an expert talent intelligence parser. Extract concise, standardized, verifiable skills from job descriptions.',
@@ -199,7 +287,7 @@ async function startServer() {
             required: ['skills'],
           },
         },
-      });
+      }));
 
       const parsed = safeParseJson<{ skills: string[] }>(
         interaction.output_text,
@@ -216,7 +304,8 @@ async function startServer() {
 
       res.json({ skills: uniqueSkills });
     } catch (err) {
-      const { status, message } = extractGeminiError(err);
+      const reqLang = req.body?.lang === 'en' ? 'en' : 'ar';
+      const { status, message } = extractGeminiError(err, reqLang);
       res.status(status).json({ error: message });
     }
   });
@@ -241,7 +330,7 @@ async function startServer() {
       const ai = getAiClient();
       const explanationLang = lang === 'ar' ? 'Arabic' : 'English';
 
-      const interaction = await ai.interactions.create({
+      const interaction = await withRetry(() => ai.interactions.create({
         model: MODEL,
         system_instruction:
           'You evaluate skill-based job fit fairly without considering degrees or titles. Verified skills carry full weight (1.0x) and unverified claimed skills carry partial weight (0.35x). Recognize semantic equivalents (e.g., ReactJS = React, Node = Node.js, UI Design = Figma/UI).',
@@ -268,7 +357,7 @@ Compute a realistic matchScore (integer 0-100), list which required skills are m
             required: ['matchScore', 'matchedSkills', 'missingSkills', 'explanation'],
           },
         },
-      });
+      }));
 
       const parsed = safeParseJson<{
         matchScore: number;
@@ -284,7 +373,8 @@ Compute a realistic matchScore (integer 0-100), list which required skills are m
         explanation: typeof parsed.explanation === 'string' ? parsed.explanation.slice(0, 1000) : '',
       });
     } catch (err) {
-      const { status, message } = extractGeminiError(err);
+      const reqLang = req.body?.lang === 'en' ? 'en' : 'ar';
+      const { status, message } = extractGeminiError(err, reqLang);
       res.status(status).json({ error: message });
     }
   });
@@ -333,7 +423,7 @@ Compute a realistic matchScore (integer 0-100), list which required skills are m
                 : 'Welcome the candidate concisely and ask Question 1 tailored to the job requirements.'
             } Set "isComplete" to false.`;
 
-      const interaction = await ai.interactions.create({
+      const interaction = await withRetry(() => ai.interactions.create({
         model: MODEL,
         system_instruction: `You are an expert AI Interview Coach for SkillProof AI. ${coachLang} Focus strictly on practical skills, problem-solving, and job scenarios—never ask about degrees or years of formal education.`,
         input: `Target Role: ${jobTitle}
@@ -370,7 +460,7 @@ Instruction: ${stageInstruction}`,
             required: ['reply', 'isComplete', 'questionNumber', 'totalQuestions'],
           },
         },
-      });
+      }));
 
       const parsed = safeParseJson<{
         reply: string;
@@ -392,7 +482,8 @@ Instruction: ${stageInstruction}`,
         evaluation: parsed.evaluation,
       });
     } catch (err) {
-      const { status, message } = extractGeminiError(err);
+      const reqLang = req.body?.lang === 'en' ? 'en' : 'ar';
+      const { status, message } = extractGeminiError(err, reqLang);
       res.status(status).json({ error: message });
     }
   });

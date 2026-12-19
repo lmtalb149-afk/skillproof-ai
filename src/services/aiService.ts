@@ -6,24 +6,122 @@ import {
   MatchAnalysis,
 } from '../types';
 
-async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data?.error || `Request failed (${res.status})`);
+function isTransientStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
+async function postJson<T>(url: string, body: unknown, lang: Language = 'ar'): Promise<T> {
+  const maxAttempts = 2;
+  let lastError: Error | null = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      const rawText = await res.text();
+      const trimmed = rawText.trim();
+
+      if (!trimmed) {
+        if (attempt < maxAttempts && isTransientStatus(res.status)) {
+          await new Promise((r) => setTimeout(r, 700));
+          continue;
+        }
+        throw new Error(
+          lang === 'ar'
+            ? 'لم يصل رد من خدمة الذكاء الاصطناعي (استجابة فارغة). يرجى الضغط على "إعادة المحاولة".'
+            : 'Received an empty response from the AI service. Please click Retry.',
+        );
+      }
+
+      if (/^<!doctype\s+html/i.test(trimmed) || /^<html[\s>]/i.test(trimmed)) {
+        throw new Error(
+          lang === 'ar'
+            ? 'تعذر الوصول إلى مسار خدمة الذكاء الاصطناعي على الخادم. يرجى المحاولة لاحقاً أو التحقق من إعدادات النشر على Vercel.'
+            : 'Could not reach the AI server endpoint. Please try again later or check Vercel deployment routing.',
+        );
+      }
+
+      let data: unknown;
+      try {
+        data = JSON.parse(trimmed);
+      } catch {
+        if (attempt < maxAttempts && isTransientStatus(res.status)) {
+          await new Promise((r) => setTimeout(r, 700));
+          continue;
+        }
+        throw new Error(
+          lang === 'ar'
+            ? 'استلم التطبيق رداً غير صالح من الخادم. يرجى الضغط على "إعادة المحاولة".'
+            : 'Received an invalid response format from the server. Please click Retry.',
+        );
+      }
+
+      if (!res.ok) {
+        const errPayload = data as { error?: string } | null;
+        if (attempt < maxAttempts && isTransientStatus(res.status)) {
+          await new Promise((r) => setTimeout(r, 700));
+          continue;
+        }
+        throw new Error(
+          errPayload?.error ||
+            (lang === 'ar'
+              ? `فشل الاتصال بخدمة الذكاء الاصطناعي (${res.status}). يرجى إعادة المحاولة.`
+              : `AI request failed (${res.status}). Please retry.`),
+        );
+      }
+
+      return data as T;
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+            ? 'حدث خطأ غير متوقع أثناء الاتصال بالخادم.'
+            : 'Unexpected error communicating with the server.';
+
+      const isNetworkErr =
+        err instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(message);
+
+      if (attempt < maxAttempts && isNetworkErr) {
+        await new Promise((r) => setTimeout(r, 700));
+        lastError = new Error(
+          lang === 'ar'
+            ? 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت واضغط "إعادة المحاولة".'
+            : 'Network error connecting to the server. Check your connection and retry.',
+        );
+        continue;
+      }
+
+      lastError = new Error(
+        isNetworkErr
+          ? lang === 'ar'
+            ? 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت واضغط "إعادة المحاولة".'
+            : 'Network error connecting to the server. Check your connection and retry.'
+          : message,
+      );
+      break;
+    }
   }
-  return data as T;
+
+  throw (
+    lastError ||
+    new Error(
+      lang === 'ar'
+        ? 'تعذر إكمال طلب الذكاء الاصطناعي. يرجى إعادة المحاولة.'
+        : 'Could not complete AI request. Please retry.',
+    )
+  );
 }
 
 export async function generateSkillAssessment(
   skill: string,
   lang: Language,
 ): Promise<{ skill: string; questions: AssessmentQuestion[] }> {
-  return postJson('/api/ai/assessment/generate', { skill, lang });
+  return postJson('/api/ai/assessment/generate', { skill, lang }, lang);
 }
 
 export async function extractSkillsFromJob(
@@ -31,11 +129,15 @@ export async function extractSkillsFromJob(
   description: string,
   lang: Language,
 ): Promise<string[]> {
-  const data = await postJson<{ skills: string[] }>('/api/ai/extract-skills', {
-    title,
-    description,
+  const data = await postJson<{ skills: string[] }>(
+    '/api/ai/extract-skills',
+    {
+      title,
+      description,
+      lang,
+    },
     lang,
-  });
+  );
   return data.skills || [];
 }
 
@@ -47,7 +149,7 @@ export async function analyzeJobMatch(params: {
   candidateAllSkills: string[];
   lang: Language;
 }): Promise<MatchAnalysis> {
-  return postJson('/api/ai/match', params);
+  return postJson('/api/ai/match', params, params.lang);
 }
 
 export async function sendInterviewTurn(params: {
@@ -64,7 +166,7 @@ export async function sendInterviewTurn(params: {
   totalQuestions: number;
   evaluation?: InterviewEvaluation;
 }> {
-  return postJson('/api/ai/interview', params);
+  return postJson('/api/ai/interview', params, params.lang);
 }
 
 export function computeQuickMatch(

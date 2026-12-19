@@ -859,7 +859,19 @@ export async function uploadReceiptImage(file: File): Promise<string> {
     body: JSON.stringify({ dataUrl }),
   });
 
-  const json = await res.json();
+  const rawText = await res.text();
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    throw new Error('لم يصل رد من خدمة رفع السند. يرجى إعادة المحاولة.');
+  }
+
+  let json: { url?: string; error?: string };
+  try {
+    json = JSON.parse(trimmed) as { url?: string; error?: string };
+  } catch {
+    throw new Error('استلم التطبيق رداً غير صالح من خدمة رفع السند. يرجى إعادة المحاولة.');
+  }
+
   if (!res.ok || !json.url) {
     throw new Error(json.error || 'Receipt upload failed.');
   }
