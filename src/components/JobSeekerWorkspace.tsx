@@ -19,6 +19,7 @@ import {
   Plus,
   Search,
   Send,
+  Settings,
   ShieldCheck,
   Sparkles,
   Star,
@@ -60,6 +61,7 @@ import {
   WorkMode,
   WorkRequest,
 } from '../types';
+import { AccountSettingsModal } from './AccountSettingsModal';
 import { AssessmentModal } from './AssessmentModal';
 import { CvExportModal } from './CvExportModal';
 import { DemoBadge } from './DemoBadge';
@@ -114,6 +116,7 @@ export function JobSeekerWorkspace({
   const [coachJob, setCoachJob] = useState<JobPosting | null>(null);
   const [showPublishWork, setShowPublishWork] = useState(false);
   const [showCvExport, setShowCvExport] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [copiedCertLink, setCopiedCertLink] = useState(false);
   const [payingRequest, setPayingRequest] = useState<WorkRequest | null>(null);
   const [updatingReqId, setUpdatingReqId] = useState<string | null>(null);
@@ -541,6 +544,203 @@ export function JobSeekerWorkspace({
         </div>
       </div>
 
+      {/* Responsive 8-Card Action Hub */}
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            {
+              key: 'verified_skills',
+              title: lang === 'ar' ? 'ملف المهارات الموثقة' : 'Verified Skills',
+              desc: lang === 'ar' ? 'عرض وإدارة مهاراتك' : 'View & manage skills',
+              icon: ShieldCheck,
+              iconCls: 'bg-teal-50 dark:bg-teal-950/50 text-[#14B8A6]',
+              active: activeTab === 'skills',
+              onClick: () => onTabChange('skills'),
+            },
+            {
+              key: 'test_skill',
+              title: lang === 'ar' ? 'اختبار مهارة جديدة' : 'Verify a New Skill',
+              desc: lang === 'ar' ? 'وثّق مهارتك باختبار ذكي' : 'AI micro-assessment',
+              icon: Sparkles,
+              iconCls: 'bg-sky-50 dark:bg-sky-950/50 text-[#38BDF8]',
+              active: false,
+              onClick: () => {
+                onTabChange('skills');
+                window.setTimeout(() => {
+                  const el = document.getElementById('add-skill-input');
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    el.focus();
+                  }
+                }, 80);
+              },
+            },
+            {
+              key: 'publish_work',
+              title: lang === 'ar' ? 'نشر عمل جديد' : 'Publish New Work',
+              desc: lang === 'ar' ? 'أضف مشروعك لمعرض الأعمال' : 'Showcase your project',
+              icon: Layers,
+              iconCls: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500',
+              active: false,
+              onClick: () => setShowPublishWork(true),
+            },
+            {
+              key: 'incoming_requests',
+              title: lang === 'ar' ? 'الطلبات الواردة' : 'Incoming Requests',
+              desc: lang === 'ar' ? 'عروض العمل والحوالات' : 'Hire offers & payments',
+              icon: Bell,
+              iconCls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-500',
+              active: activeTab === 'portfolio',
+              badge: pendingActionableCount > 0 ? pendingActionableCount : undefined,
+              onClick: () => onTabChange('portfolio'),
+            },
+            {
+              key: 'interview_coach',
+              title: lang === 'ar' ? 'مدرب المقابلات الذكي' : 'AI Interview Coach',
+              desc: lang === 'ar' ? 'تدرّب على أسئلة الوظائف' : 'Practice job interviews',
+              icon: Bot,
+              iconCls: 'bg-violet-50 dark:bg-violet-950/50 text-violet-500',
+              active: false,
+              onClick: () => {
+                const target = filteredJobs[0]?.job || jobs[0];
+                if (target) {
+                  setCoachJob(target);
+                } else {
+                  onTabChange('jobs');
+                }
+              },
+            },
+            {
+              key: 'cv_pdf',
+              title: lang === 'ar' ? 'السيرة الذاتية PDF' : 'Export CV PDF',
+              desc: lang === 'ar' ? 'تصدير سيرتك بالشارات الموثقة' : 'Download verified resume',
+              icon: FileText,
+              iconCls: 'bg-emerald-50 dark:bg-emerald-950/50 text-[#10B981]',
+              active: false,
+              onClick: () => setShowCvExport(true),
+            },
+            {
+              key: 'public_cert',
+              title: lang === 'ar' ? 'رابط الشهادة العامة' : 'Public Certificate',
+              desc: userProfile.username
+                ? lang === 'ar'
+                  ? 'افتح صفحتك القابلة للمشاركة'
+                  : 'Open shareable profile'
+                : lang === 'ar'
+                  ? 'انسخ رابط التوثيق العام'
+                  : 'Share your certificate',
+              icon: Award,
+              iconCls: 'bg-cyan-50 dark:bg-cyan-950/50 text-cyan-500',
+              active: false,
+              onClick: () => {
+                if (userProfile.username && onNavigatePath) {
+                  handleOpenCertificatePage();
+                } else {
+                  handleCopyCertificateUrl();
+                }
+              },
+            },
+            {
+              key: 'account_settings',
+              title:
+                lang === 'ar' ? 'الإعدادات وتغيير كلمة المرور' : 'Settings & Password',
+              desc: lang === 'ar' ? 'بيانات الحساب والأمان' : 'Account & security',
+              icon: Settings,
+              iconCls: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
+              active: showSettings,
+              onClick: () => setShowSettings(true),
+            },
+          ].map((card) => {
+            const Icon = card.icon;
+            return (
+              <button
+                key={card.key}
+                type="button"
+                onClick={card.onClick}
+                className={`relative flex flex-col items-start text-start p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer ${
+                  card.active
+                    ? 'bg-teal-50/70 dark:bg-teal-950/30 border-[#14B8A6] shadow-sm ring-1 ring-[#14B8A6]/30'
+                    : 'bg-white dark:bg-[#1E293B] border-slate-200/80 dark:border-slate-800 hover:border-[#14B8A6]/50 hover:shadow-sm'
+                }`}
+              >
+                <div className="w-full flex items-center justify-between gap-2 mb-2.5">
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      card.active
+                        ? 'bg-[#14B8A6] text-white'
+                        : card.iconCls
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  {card.badge !== undefined && (
+                    <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold font-mono-num shrink-0">
+                      {card.badge}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white leading-snug">
+                  {card.title}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-2">
+                  {card.desc}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Quick access switcher for Jobs & My Applications on all screen sizes */}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => onTabChange('jobs')}
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              activeTab === 'jobs'
+                ? 'bg-[#14B8A6] text-white border-[#14B8A6] shadow-sm'
+                : 'bg-white dark:bg-[#1E293B] border-slate-200/80 dark:border-slate-800 text-[#0F172A] dark:text-slate-200 hover:border-[#14B8A6]/50'
+            }`}
+          >
+            <Briefcase className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t.navJobs}</span>
+            {!loadingData && jobs.length > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono-num ${
+                  activeTab === 'jobs'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {jobs.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => onTabChange('applications')}
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              activeTab === 'applications'
+                ? 'bg-[#14B8A6] text-white border-[#14B8A6] shadow-sm'
+                : 'bg-white dark:bg-[#1E293B] border-slate-200/80 dark:border-slate-800 text-[#0F172A] dark:text-slate-200 hover:border-[#14B8A6]/50'
+            }`}
+          >
+            <Send className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t.navApplications}</span>
+            {!loadingData && applications.length > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono-num ${
+                  activeTab === 'applications'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {applications.length}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
       {/* Pending Work Request Alert Banner */}
       {pendingActionableCount > 0 && activeTab !== 'portfolio' && (
         <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -776,6 +976,7 @@ export function JobSeekerWorkspace({
 
             <form onSubmit={handleAddSkill} className="flex flex-col sm:flex-row gap-3 mb-6">
               <input
+                id="add-skill-input"
                 type="text"
                 value={newSkill}
                 onChange={(e) => setNewSkill(e.target.value)}
@@ -1635,6 +1836,15 @@ export function JobSeekerWorkspace({
           assessments={assessments}
           portfolios={myPortfolios}
           onClose={() => setShowCvExport(false)}
+        />
+      )}
+
+      {showSettings && (
+        <AccountSettingsModal
+          lang={lang}
+          userProfile={userProfile}
+          onClose={() => setShowSettings(false)}
+          onProfileUpdated={onProfileUpdated}
         />
       )}
     </div>

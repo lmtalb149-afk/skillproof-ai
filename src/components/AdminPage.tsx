@@ -677,47 +677,135 @@ export function AdminPage({
     );
   }
 
-  const navTabs: Array<{ id: AdminTab; label: string; icon: typeof BarChart3; badge?: number }> = [
-    { id: 'overview', label: t.adminTabOverview, icon: BarChart3 },
+  const navTabs: Array<{
+    id: AdminTab;
+    label: string;
+    desc: string;
+    icon: typeof BarChart3;
+    badge?: number;
+  }> = [
+    {
+      id: 'overview',
+      label: lang === 'ar' ? 'نظرة عامة والإحصائيات' : 'Overview & Stats',
+      desc: lang === 'ar' ? 'الأرقام والرسوم البيانية' : 'KPIs and platform charts',
+      icon: BarChart3,
+    },
     {
       id: 'payments',
-      label: t.adminTabPayments,
+      label: lang === 'ar' ? 'مراجعة سندات الدفع' : 'Payment Receipts',
+      desc: lang === 'ar' ? 'تأكيد أو رفض الحوالات' : 'Verify or reject transfers',
       icon: Receipt,
       badge: stats.pendingPayments || undefined,
     },
     {
+      id: 'users',
+      label: lang === 'ar' ? 'إدارة المستخدمين' : 'Users Management',
+      desc: lang === 'ar' ? 'الباحثين وأصحاب العمل' : 'Seekers and employers',
+      icon: Users,
+    },
+    {
+      id: 'works',
+      label: lang === 'ar' ? 'الأعمال والطلبات' : 'Works & Requests',
+      desc: lang === 'ar' ? 'متابعة المشاريع والوظائف' : 'Track projects and jobs',
+      icon: Layers,
+    },
+    {
       id: 'messages',
-      label: t.adminTabMessages,
+      label: lang === 'ar' ? 'رسائل الزوار' : 'Visitor Messages',
+      desc: lang === 'ar' ? 'الاستفسارات والدعم الفني' : 'Inquiries and support',
       icon: Mail,
       badge: stats.unreadMessages || undefined,
     },
-    { id: 'users', label: t.adminTabUsers, icon: Users },
-    { id: 'works', label: t.adminTabWorks, icon: Layers },
-    { id: 'wallets', label: t.adminTabWalletSettings, icon: Wallet },
-    { id: 'security', label: t.adminTabSecurity, icon: KeyRound },
+    {
+      id: 'wallets',
+      label: lang === 'ar' ? 'إعدادات الدفع والمحافظ' : 'Payment & Wallets',
+      desc: lang === 'ar' ? 'أرقام المحافظ والعمولة' : 'Wallet numbers and fee %',
+      icon: Wallet,
+    },
+    {
+      id: 'security',
+      label: lang === 'ar' ? 'إعدادات حساب الأدمن' : 'Admin Account',
+      desc: lang === 'ar' ? 'اسم المستخدم وكلمة المرور' : 'Username and password',
+      icon: KeyRound,
+    },
   ];
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0F172A] dark:text-slate-100 flex flex-col">
-      {/* Top Navbar */}
-      <header className="w-full bg-[#0F172A] text-white sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      {/* Top Navbar: Two-Row Header on Mobile (<lg), Single Clean Row on Desktop (lg+) */}
+      <header className="w-full max-w-full bg-[#0F172A] text-white sticky top-0 z-40 shadow-sm">
+        {/* Mobile Row 1: Brand centered + Language & Theme */}
+        <div className="lg:hidden px-3 py-2.5 flex items-center justify-between gap-2">
+          {onToggleTheme ? (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? t.lightModeLabel : t.darkModeLabel}
+              className="p-2 rounded-xl border border-slate-700 text-slate-200 hover:bg-slate-800 shrink-0 cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-slate-200" />
+              )}
+            </button>
+          ) : (
+            <div className="w-9 shrink-0" />
+          )}
+
+          <div className="flex-1 flex justify-center min-w-0 px-1">
+            <BrandLogo darkBackground size="sm" compactMobile={false} />
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleLang}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-700 text-xs font-semibold text-slate-100 hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Globe className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
+            <span>{t.langSwitch}</span>
+          </button>
+        </div>
+
+        {/* Mobile Row 2: Dedicated Toolbar with Back & Clear Red Sign Out */}
+        <div className="lg:hidden px-3 py-2.5 border-t border-slate-800 bg-slate-900/90 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#14B8A6] hover:bg-teal-500 text-xs font-bold text-white whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <BackArrow className="w-4 h-4 shrink-0" />
+            <span>{t.backBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleAdminSignOut}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span>{t.signOut}</span>
+          </button>
+        </div>
+
+        {/* Desktop Single Clean Bar */}
+        <div className="hidden lg:flex max-w-7xl mx-auto px-6 py-3 items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={onNavigateHome}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#14B8A6] hover:bg-teal-500 text-xs font-bold text-white shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#14B8A6] hover:bg-teal-500 text-sm font-bold text-white shrink-0 cursor-pointer"
             >
               <BackArrow className="w-4 h-4 shrink-0" />
               <span>{t.backBtn}</span>
             </button>
-            <BrandLogo darkBackground size="sm" compactMobile />
-            <span className="hidden sm:inline text-xs font-semibold text-[#38BDF8]">
+            <BrandLogo darkBackground size="sm" compactMobile={false} />
+            <span className="text-xs font-semibold text-[#38BDF8] shrink-0">
               {t.adminPortalTitle}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             {onToggleTheme && (
               <button
                 type="button"
@@ -735,26 +823,26 @@ export function AdminPage({
             <button
               type="button"
               onClick={onToggleLang}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-700 text-sm font-semibold text-slate-100 hover:bg-slate-800 cursor-pointer"
             >
-              <Globe className="w-3.5 h-3.5 text-[#14B8A6]" />
+              <Globe className="w-4 h-4 text-[#14B8A6]" />
               <span>{t.langSwitch}</span>
             </button>
             <button
               type="button"
               onClick={handleAdminSignOut}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-sm font-bold text-white cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5 text-rose-400" />
-              <span className="hidden sm:inline">{t.signOut}</span>
+              <LogOut className="w-4 h-4" />
+              <span>{t.signOut}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
-        {/* Horizontal Tab Navigation */}
-        <div className="flex flex-wrap gap-2 bg-white dark:bg-[#1E293B] p-2 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-6 pb-24 space-y-6">
+        {/* Card-Grid Navigation: 2 columns on mobile, 3 on tablet, 4 on desktop */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
           {navTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -763,23 +851,42 @@ export function AdminPage({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                className={`relative text-start p-3.5 sm:p-4 rounded-2xl border transition-all flex flex-col gap-2.5 cursor-pointer ${
                   active
-                    ? 'bg-[#14B8A6] text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-[#0F172A] dark:hover:text-white'
+                    ? 'bg-[#14B8A6] border-[#14B8A6] text-white shadow-md shadow-teal-500/20'
+                    : 'bg-white dark:bg-[#1E293B] border-slate-200/90 dark:border-slate-700/80 text-[#0F172A] dark:text-white hover:border-[#14B8A6]/60'
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{tab.label}</span>
-                {tab.badge && (
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold font-mono-num ${
-                      active ? 'bg-rose-600 text-white' : 'bg-rose-600 text-white'
+                <div className="flex items-center justify-between gap-2 w-full">
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-teal-50 dark:bg-teal-950/50 text-[#14B8A6]'
                     }`}
                   >
-                    {tab.badge}
-                  </span>
-                )}
+                    <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                  </div>
+                  {tab.badge && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold font-mono-num shrink-0 ${
+                        active ? 'bg-white text-[#0F172A]' : 'bg-rose-600 text-white'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                </div>
+                <div className="space-y-0.5 min-w-0">
+                  <p className="text-xs sm:text-sm font-bold leading-snug">{tab.label}</p>
+                  <p
+                    className={`text-[11px] sm:text-xs leading-snug ${
+                      active ? 'text-teal-50' : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {tab.desc}
+                  </p>
+                </div>
               </button>
             );
           })}

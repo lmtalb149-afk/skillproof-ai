@@ -453,12 +453,15 @@ export async function updateUserProfileDetails(params: {
   name: string;
   phone: string;
   headline: string;
+  companyName?: string;
   skills: string[];
   verifiedSkills: string[];
-}): Promise<{ name: string; phone: string; headline: string }> {
+}): Promise<{ name: string; phone: string; headline: string; companyName?: string }> {
   const name = sanitizeString(params.name, 100);
   const phone = sanitizeString(params.phone, 40);
   const headline = sanitizeString(params.headline, 160);
+  const cleanCompanyName =
+    params.companyName !== undefined ? sanitizeString(params.companyName, 120) : undefined;
   const skills = sanitizeSkillList(params.skills, 30);
   const verifiedSkills = sanitizeSkillList(params.verifiedSkills, 30);
 
@@ -475,6 +478,7 @@ export async function updateUserProfileDetails(params: {
       name,
       phone,
       headline,
+      ...(cleanCompanyName !== undefined ? { companyName: cleanCompanyName } : {}),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -534,7 +538,7 @@ export async function updateUserProfileDetails(params: {
     }
   }
 
-  return { name, phone, headline };
+  return { name, phone, headline, companyName: cleanCompanyName };
 }
 
 export async function addUserSkill(params: {

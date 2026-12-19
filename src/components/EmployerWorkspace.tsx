@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Briefcase,
   CheckCircle2,
+  Layers,
   Loader2,
   Lock,
   MessageCircle,
   Phone,
   Plus,
   RotateCcw,
+  Send,
+  Settings,
   ShieldCheck,
   Sparkles,
   Star,
@@ -40,6 +43,7 @@ import {
   WorkMode,
   WorkRequest,
 } from '../types';
+import { AccountSettingsModal } from './AccountSettingsModal';
 import { DemoBadge } from './DemoBadge';
 import { PortfolioShowcaseSection } from './PortfolioShowcaseSection';
 import { RequestLifecycleStepper } from './RequestLifecycleStepper';
@@ -51,6 +55,7 @@ interface EmployerWorkspaceProps {
   activeTab: EmployerTab;
   onTabChange: (tab: EmployerTab) => void;
   userProfile: UserProfile;
+  onProfileUpdated?: (updated: UserProfile) => void;
   onNotificationsChange?: (count: number) => void;
 }
 
@@ -59,6 +64,7 @@ export function EmployerWorkspace({
   activeTab,
   onTabChange,
   userProfile,
+  onProfileUpdated,
   onNotificationsChange,
 }: EmployerWorkspaceProps) {
   const t = getTranslations(lang);
@@ -69,6 +75,7 @@ export function EmployerWorkspace({
   const [sentRequests, setSentRequests] = useState<WorkRequest[]>([]);
   const [ownRating, setOwnRating] = useState<EmployerRatingSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showSettings, setShowSettings] = useState(false);
 
   // Post job form state
   const [title, setTitle] = useState('');
@@ -337,6 +344,128 @@ export function EmployerWorkspace({
             )}
           </div>
         </div>
+      </div>
+
+      {/* Responsive 6-Card Action Hub */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        {[
+          {
+            key: 'post_job',
+            title: lang === 'ar' ? 'نشر وظيفة جديدة' : 'Post a New Job',
+            desc:
+              lang === 'ar'
+                ? 'استخراج المهارات بالذكاء الاصطناعي'
+                : 'AI-powered skill extraction',
+            icon: Plus,
+            iconCls: 'bg-teal-50 dark:bg-teal-950/50 text-[#14B8A6]',
+            active: activeTab === 'post',
+            onClick: () => onTabChange('post'),
+          },
+          {
+            key: 'published_jobs',
+            title: lang === 'ar' ? 'الوظائف المنشورة' : 'Published Jobs',
+            desc: lang === 'ar' ? 'إدارة الوظائف والمتقدمين' : 'Manage jobs & applicants',
+            icon: Briefcase,
+            iconCls: 'bg-sky-50 dark:bg-sky-950/50 text-[#38BDF8]',
+            active: activeTab === 'jobs',
+            badge: applications.filter((a) => a.status === 'pending').length || undefined,
+            onClick: () => onTabChange('jobs'),
+          },
+          {
+            key: 'sent_requests',
+            title: lang === 'ar' ? 'طلباتي المرسلة' : 'Sent Requests',
+            desc:
+              lang === 'ar'
+                ? 'تتبع عروض التوظيف والأعمال'
+                : 'Track hire & commission offers',
+            icon: Send,
+            iconCls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-500',
+            active: false,
+            badge: sentRequests.length > 0 ? sentRequests.length : undefined,
+            onClick: () => {
+              onTabChange('showcase');
+              window.setTimeout(() => {
+                document
+                  .getElementById('sent-requests-section')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 100);
+            },
+          },
+          {
+            key: 'verified_showcase',
+            title: lang === 'ar' ? 'معرض الأعمال الموثقة' : 'Verified Showcase',
+            desc:
+              lang === 'ar'
+                ? 'تصفح أعمال المواهب الموثقة'
+                : 'Browse verified portfolios',
+            icon: Layers,
+            iconCls: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500',
+            active: activeTab === 'showcase',
+            onClick: () => onTabChange('showcase'),
+          },
+          {
+            key: 'talent_ranking',
+            title: lang === 'ar' ? 'تقييم الباحثين' : 'Rank Candidates',
+            desc:
+              lang === 'ar'
+                ? 'ترتيب الكفاءات بالذكاء الاصطناعي'
+                : 'AI-ranked verified talent',
+            icon: Users,
+            iconCls: 'bg-emerald-50 dark:bg-emerald-950/50 text-[#10B981]',
+            active: activeTab === 'talent',
+            onClick: () => onTabChange('talent'),
+          },
+          {
+            key: 'employer_settings',
+            title: lang === 'ar' ? 'الإعدادات' : 'Settings',
+            desc: lang === 'ar' ? 'بيانات الشركة والأمان' : 'Company info & security',
+            icon: Settings,
+            iconCls: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
+            active: showSettings,
+            onClick: () => setShowSettings(true),
+          },
+        ].map((card) => {
+          const Icon = card.icon;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={card.onClick}
+              className={`relative flex flex-col items-start text-start p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer ${
+                card.active
+                  ? 'bg-teal-50/70 dark:bg-teal-950/30 border-[#14B8A6] shadow-sm ring-1 ring-[#14B8A6]/30'
+                  : 'bg-white dark:bg-[#1E293B] border-slate-200/80 dark:border-slate-800 hover:border-[#14B8A6]/50 hover:shadow-sm'
+              }`}
+            >
+              <div className="w-full flex items-center justify-between gap-2 mb-2.5">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    card.active ? 'bg-[#14B8A6] text-white' : card.iconCls
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </div>
+                {card.badge !== undefined && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono-num shrink-0 ${
+                      card.key === 'published_jobs'
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-[#0F172A] dark:text-slate-200'
+                    }`}
+                  >
+                    {card.badge}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-white leading-snug">
+                {card.title}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-2">
+                {card.desc}
+              </p>
+            </button>
+          );
+        })}
       </div>
 
       {publishNotice && (
@@ -874,7 +1003,10 @@ export function EmployerWorkspace({
             onWorkRequestCreated={loadEmployerData}
           />
 
-          <section className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800 shadow-sm p-6 sm:p-8">
+          <section
+            id="sent-requests-section"
+            className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800 shadow-sm p-6 sm:p-8 scroll-mt-24"
+          >
             <div className="flex items-center justify-between gap-3 mb-4">
               <h3 className="text-lg font-bold text-[#0F172A] dark:text-white">
                 {t.sentRequestsTitle}
@@ -995,6 +1127,15 @@ export function EmployerWorkspace({
             )}
           </section>
         </div>
+      )}
+
+      {showSettings && (
+        <AccountSettingsModal
+          lang={lang}
+          userProfile={userProfile}
+          onClose={() => setShowSettings(false)}
+          onProfileUpdated={(updated) => onProfileUpdated?.(updated)}
+        />
       )}
     </div>
   );

@@ -10,7 +10,6 @@ import {
   Layers,
   Loader2,
   LogOut,
-  Menu,
   Moon,
   PlusCircle,
   Search,
@@ -895,23 +894,41 @@ export default function App() {
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0 max-w-full">
-        {/* Top Bar */}
-        <header className="bg-white dark:bg-[#1E293B] border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-8 py-3 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-30">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* Top Bar: Two-Row Header on Mobile (<lg), Single Clean Row on Desktop (lg+) */}
+        <header className="w-full max-w-full bg-white dark:bg-[#1E293B] border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-30 shadow-xs">
+          {/* Mobile / Tablet Row 1: Brand centered + Language & Theme */}
+          <div className="lg:hidden px-3 py-2.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? t.lightModeLabel : t.darkModeLabel}
+                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[#0F172A] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="w-4 h-4 text-amber-400" />
+                ) : (
+                  <Moon className="w-4 h-4 text-[#0F172A]" />
+                )}
+              </button>
+            </div>
+
+            <div className="flex-1 flex justify-center min-w-0 px-1">
+              <BrandLogo size="sm" compactMobile={false} />
+            </div>
+
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden relative p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[#0F172A] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0"
-              aria-label="Open menu"
+              onClick={toggleLanguage}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#0F172A] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Menu className="w-5 h-5" />
-              {((isSeeker && seekerAlertCount > 0) || (!isSeeker && employerAlertCount > 0)) && (
-                <span className="absolute -top-1 -end-1 w-2.5 h-2.5 rounded-full bg-rose-600" />
-              )}
+              <Globe className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
+              <span>{t.langSwitch}</span>
             </button>
-            <div className="lg:hidden shrink-0">
-              <BrandLogo size="sm" compactMobile />
-            </div>
+          </div>
+
+          {/* Mobile / Tablet Row 2: Dedicated Toolbar with Back & Clear Red Sign Out */}
+          <div className="lg:hidden px-3 py-2.5 border-t border-slate-200/80 dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0F172A]/90 flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => {
@@ -931,37 +948,84 @@ export default function App() {
                 }
                 navigateBack('/landing');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <BackArrow className="w-4 h-4 text-[#14B8A6] shrink-0" />
               <span>{t.backBtn}</span>
             </button>
-            <h1 className="hidden lg:block text-lg font-bold text-[#0F172A] dark:text-white truncate">
-              {currentTitle}
-            </h1>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span>{t.signOut}</span>
+            </button>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? t.lightModeLabel : t.darkModeLabel}
-              className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[#0F172A] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            >
-              {theme === 'dark' ? (
-                <Sun className="w-4 h-4 text-amber-400" />
-              ) : (
-                <Moon className="w-4 h-4 text-[#0F172A]" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Globe className="w-4 h-4 text-[#14B8A6] shrink-0" />
-              <span>{t.langSwitch}</span>
-            </button>
+          {/* Desktop Single Clean Bar */}
+          <div className="hidden lg:flex items-center justify-between gap-4 px-8 py-3.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSeeker && seekerTabHistoryRef.current.length > 1) {
+                    seekerTabHistoryRef.current.pop();
+                    const prevTab =
+                      seekerTabHistoryRef.current[seekerTabHistoryRef.current.length - 1] || 'skills';
+                    setSeekerTab(prevTab);
+                    return;
+                  }
+                  if (!isSeeker && employerTabHistoryRef.current.length > 1) {
+                    employerTabHistoryRef.current.pop();
+                    const prevTab =
+                      employerTabHistoryRef.current[employerTabHistoryRef.current.length - 1] || 'jobs';
+                    setEmployerTab(prevTab);
+                    return;
+                  }
+                  navigateBack('/landing');
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-sm font-bold shadow-xs transition-colors shrink-0 cursor-pointer"
+              >
+                <BackArrow className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                <span>{t.backBtn}</span>
+              </button>
+              <h1 className="text-lg font-bold text-[#0F172A] dark:text-white truncate">
+                {currentTitle}
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? t.lightModeLabel : t.darkModeLabel}
+                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[#0F172A] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="w-4 h-4 text-amber-400" />
+                ) : (
+                  <Moon className="w-4 h-4 text-[#0F172A]" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={toggleLanguage}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-[#0F172A] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Globe className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                <span>{t.langSwitch}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>{t.signOut}</span>
+              </button>
+            </div>
           </div>
         </header>
 
@@ -983,6 +1047,7 @@ export default function App() {
               activeTab={employerTab}
               onTabChange={handleEmployerTabChange}
               userProfile={userProfile}
+              onProfileUpdated={setUserProfile}
               onNotificationsChange={setEmployerAlertCount}
             />
           )}
